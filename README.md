@@ -20,7 +20,7 @@ graph TD
     HITL --> WaitReply[Wait for Supervisor Decision]
     WaitReply --> Resume[Workflow Resumes]
     
-    Resume --> Finalize[Output final action: 'Pratica critica chiusa. Decisione operatore: {risposta}']
+    Resume --> Finalize[Output final action: 'Pratica critica chiusa. Decisione operatore: risposta']
 ```
 
 ### 1. Intent Analysis & Classification (LLM)
@@ -49,7 +49,7 @@ Synchronize project dependencies inside the virtual environment:
 ..\.venv\Scripts\agents-cli install
 ```
 
-This updates the environment with all libraries defined in [pyproject.toml](file:///C:/Users/Luca/Desktop/capstone-project/support-agent/pyproject.toml).
+This updates the environment with all libraries defined in the project's [pyproject.toml](pyproject.toml) file.
 
 ---
 

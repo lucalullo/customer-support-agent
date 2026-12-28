@@ -1,108 +1,86 @@
+"""Offline demo of the real ADK workflow; only Gemini generation is mocked."""
 import asyncio
 from unittest.mock import patch
-from app.agent import root_agent
+
+from google.adk.models.google_llm import Gemini
+from google.adk.models.llm_response import LlmResponse
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-# Definiamo una funzione per simulare la risposta del modello Gemini dell'analyst_agent
-async def mock_run_node(self, node, node_input=None, **kwargs):
-    if hasattr(node, "name") and node.name == "analyst_agent":
-        prompt = str(node_input).lower()
-        # Estraiamo solo il testo dell'email dopo il prefisso 'email: ' per evitare di matchare le istruzioni
-        email_part = prompt.split("email: ")[-1] if "email: " in prompt else prompt
-        # Se l'email contiene parole legate a rimborsi, azioni legali o rabbia, restituiamo CRITICO
-        if any(w in email_part for w in ["rimborso", "legale", "avvocato", "truffa", "arrabbiato", "rotto"]):
-            print("[MOCK LLM] Risposta di Gemini: CRITICO")
-            return "CRITICO"
-        else:
-            print("[MOCK LLM] Risposta di Gemini: NORMALE")
-            return "NORMALE"
-    return "NORMALE"
+from app.agent import COURTESY_RESPONSE, REVIEW_ID, app
 
-async def run_test():
-    session_service = InMemorySessionService()
-    runner = Runner(agent=root_agent, session_service=session_service, app_name="support_app")
-    
-    # Applichiamo il mock a Context.run_node durante l'esecuzione del test
-    with patch("google.adk.agents.Context.run_node", mock_run_node):
-        
-        # ----------------------------------------------------
-        # TEST 1: Email normale
-        # ----------------------------------------------------
-        print("==================================================")
-        print("TEST 1: Email normale")
-        print("==================================================")
-        session1 = await session_service.create_session(user_id="user1", app_name="support_app")
-        email_normale = "Buongiorno, vorrei sapere se il mio pacco è stato spedito. Grazie!"
-        
-        events1 = []
-        async for event in runner.run_async(
-            new_message=types.Content(parts=[types.Part.from_text(text=email_normale)]),
-            user_id="user1",
-            session_id=session1.id
-        ):
-            events1.append(event)
-            
-        for e in events1:
-            if e.content and e.content.parts:
-                for part in e.content.parts:
-                    if part.text:
-                        print(f" -> Esito: {part.text}")
-                        
-        # ----------------------------------------------------
-        # TEST 2: Email critica
-        # ----------------------------------------------------
-        print("\n==================================================")
-        print("TEST 2: Email critica (Richiesta rimborso)")
-        print("==================================================")
-        session2 = await session_service.create_session(user_id="user2", app_name="support_app")
-        email_critica = "Il prodotto è arrivato rotto! Pretendo un rimborso immediato o mi rivolgerò al mio avvocato!"
-        
-        events2 = []
-        async for event in runner.run_async(
-            new_message=types.Content(parts=[types.Part.from_text(text=email_critica)]),
-            user_id="user2",
-            session_id=session2.id
-        ):
-            events2.append(event)
-            
-        interrupt_id = None
-        for e in events2:
-            if e.content and e.content.parts:
-                for part in e.content.parts:
-                    if part.function_call:
-                        print(f" -> Richiesta operatore: {part.function_call.name}")
-                        print(f" -> Messaggio: \"{part.function_call.args.get('message')}\"")
-            if e.long_running_tool_ids:
-                interrupt_id = list(e.long_running_tool_ids)[0]
-                print(f" -> Stato: Sospeso (ID Interruzione: '{interrupt_id}')")
-                
-        # ----------------------------------------------------
-        # TEST 2.1: Ripresa con risposta operatore
-        # ----------------------------------------------------
-        if interrupt_id:
-            print("\nFase 2.1: L'operatore risponde 'Autorizza'...")
-            response_part = types.Part(
-                function_response=types.FunctionResponse(
-                    id=interrupt_id,
-                    name="adk_request_input",
-                    response={"result": "Autorizza"}
-                )
-            )
-            resume_events = []
-            async for event in runner.run_async(
-                new_message=types.Content(parts=[response_part]),
-                user_id="user2",
-                session_id=session2.id
-            ):
-                resume_events.append(event)
-                
-            for re in resume_events:
-                if re.content and re.content.parts:
-                    for part in re.content.parts:
-                        if part.text:
-                            print(f" -> Esito finale: {part.text}")
+NORMAL_EMAIL = "Buongiorno, vorrei sapere se il mio pacco è stato spedito. Grazie!"
+CRITICAL_EMAIL = "Il prodotto è arrivato rotto! Pretendo un rimborso immediato o mi rivolgerò al mio avvocato!"
+
+
+def mock_gemini(label, calls):
+    """Return a deterministic model response, keeping ADK scheduling and replay real."""
+    async def generate(self, llm_request, stream=False):
+        calls.append(llm_request)
+        yield LlmResponse(content=types.Content(role="model", parts=[types.Part(text=label)]), turn_complete=True)
+    return generate
+
+
+def requests(events):
+    return [
+        part.function_call
+        for event in events if event.content
+        for part in event.content.parts or []
+        if part.function_call and part.function_call.name == "adk_request_input"
+    ]
+
+
+def outputs(events):
+    return [event.output for event in events if event.output is not None]
+
+
+async def collect(runner, session, message):
+    return [
+        event async for event in runner.run_async(
+            user_id=session.user_id, session_id=session.id, new_message=message
+        )
+    ]
+
+
+async def run_scenario(email, label, decision=None):
+    """Execute a fresh in-memory session, then optionally resume a review."""
+    sessions = InMemorySessionService()
+    session = await sessions.create_session(user_id="local_user", app_name=app.name)
+    calls = []
+    async with Runner(app=app, session_service=sessions) as runner:
+        with patch.object(Gemini, "generate_content_async", mock_gemini(label, calls)):
+            initial = await collect(runner, session, types.Content(role="user", parts=[types.Part(text=email)]))
+            pending = requests(initial)
+            resumed = []
+            if decision is not None and pending:
+                reply = types.Part(function_response=types.FunctionResponse(
+                    id=pending[0].id, name="adk_request_input", response={"result": decision}
+                ))
+                resumed = await collect(runner, session, types.Content(role="user", parts=[reply]))
+    return initial, resumed, calls
+
+
+async def main():
+    initial, resumed, calls = await run_scenario(NORMAL_EMAIL, "NORMALE")
+    assert not requests(initial), "A normal request unexpectedly paused."
+    assert COURTESY_RESPONSE in outputs(initial)
+    assert len(calls) == 1
+    print("TEST 1 - NORMALE")
+    print(COURTESY_RESPONSE)
+
+    initial, resumed, calls = await run_scenario(CRITICAL_EMAIL, "CRITICO", "Autorizza")
+    assert len(requests(initial)) == 1 and requests(initial)[0].id == REVIEW_ID
+    assert not any(isinstance(v, str) and "Pratica critica chiusa" in v for v in outputs(initial))
+    expected = "Pratica critica chiusa. Decisione operatore: Autorizza"
+    assert expected in outputs(resumed)
+    assert not requests(resumed)
+    assert len(calls) == 1, "The model was called again instead of replaying the classification."
+    print("\nTEST 2 - CRITICO")
+    print(f"Workflow suspended: {requests(initial)[0].id}")
+    print(expected)
+    print("\nBoth scenarios passed using mocked Gemini responses.")
+
 
 if __name__ == "__main__":
-    asyncio.run(run_test())
+    asyncio.run(main())

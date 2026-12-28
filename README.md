@@ -1,403 +1,135 @@
 # Customer Support Agent
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
-![Google ADK](https://img.shields.io/badge/Google%20ADK-Agent%20Development%20Kit-4285F4)
-![Gemini](https://img.shields.io/badge/Gemini-AI%20Classification-8E75B2)
-![Human-in-the-Loop](https://img.shields.io/badge/HITL-Human%20Review-orange)
-![Google Antigravity](https://img.shields.io/badge/Google%20Antigravity-Vibe%20Coding-4285F4)
+An educational Google ADK workflow for customer-support email triage, with human-in-the-loop (HITL) escalation for sensitive requests.
 
-An educational AI agent that classifies incoming customer-support emails and routes critical cases to a human supervisor before the workflow continues.
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Google ADK](https://img.shields.io/badge/Google%20ADK-4285F4) ![Gemini](https://img.shields.io/badge/Gemini-8E75B2)
 
-The project is built with the Google **Agent Development Kit (ADK)** and **Gemini**, combining LLM-based decision making with a stateful **Human-in-the-Loop (HITL)** escalation workflow.
+[Course](https://www.kaggle.com/competitions/5-day-ai-agents-intensive-vibecoding-course-with-google) · [Kaggle writeup](https://www.kaggle.com/competitions/vibecoding-agents-capstone-project/writeups/support-agent) · [Video demonstration](https://www.youtube.com/watch?v=7j_QI4WMEJs)
 
-It was developed with **Google Antigravity** as a capstone project for the **5-Day AI Agents: Intensive Vibe Coding Course With Google**, held from June 15 to June 19, 2026.
+[![Workflow diagram: Gemini classifies an email as normal or critical, with a template response for normal requests and a suspended ADK review for critical requests. The reconstruction was verified with mocked model responses.](project-infographic.png)](project-infographic.png)
 
-## Course project
+## Overview
 
-This project was created as part of the:
+Can sensitive customer-support emails be routed to a human reviewer while routine inquiries follow a simpler automated path?
 
-### [5-Day AI Agents: Intensive Vibe Coding Course With Google](https://www.kaggle.com/competitions/5-day-ai-agents-intensive-vibecoding-course-with-google)
+The original project was developed with Google Antigravity for the **5-Day AI Agents: Intensive Vibe Coding Course With Google**, held from June 15 to June 19, 2026. It was submitted on June 20, 2026 to the AI Agents: Intensive Vibe Coding Capstone Project, in the Agents for Business track.
 
-The course focused on building increasingly capable AI agents, covering topics such as:
+The original GitHub export contained the course scaffold, dependency lock, documentation and local simulation, but not the implementation in `app/`. The current implementation reconstructs the documented workflow from those materials. It is not a recovered copy of the original source or a new capstone submission.
 
-- agent foundations and vibe coding;
-- tools and interoperability;
-- agent skills, memory and context;
-- security and evaluation;
-- production-oriented agent development.
+## Architecture
 
-The capstone project provided an opportunity to apply these concepts to a practical agentic workflow.
+The agent uses an ADK graph workflow with two main components:
 
-For this project, the selected use case is **customer-support email triage with human supervision for sensitive requests**.
+- **`analyst_agent`**: a single-turn Gemini LLM agent prompted to return `NORMALE` for routine requests or `CRITICO` for anger, legal threats or refund requests.
+- **`process_email`**: an ADK workflow node that invokes the analyst, routes the result, and handles suspension and resumption.
 
-## Current capabilities
+| Classification | Workflow behavior |
+| --- | --- |
+| `NORMALE` | Return a predefined courtesy response. |
+| `CRITICO` | Yield `RequestInput` with ID `escalation_review`, then wait for a supervisor decision. |
 
-The current agent can:
+The reconstruction also routes unexpected model output to human review. ADK resumability replays the prior classification when the workflow resumes in the same session. A recognized supervisor decision is reported as a simulated final outcome; an invalid decision does not authorize or close the case. No messages are sent to customers, no refunds are issued, and no external action is executed.
 
-- receive customer-support email text;
-- analyze the message using Gemini;
-- classify the request as `NORMALE` or `CRITICO`;
-- automatically handle normal inquiries;
-- detect cases involving anger, refund requests or legal threats;
-- interrupt the workflow when a critical request is detected;
-- request a decision from a human supervisor;
-- preserve the workflow state while waiting for human input;
-- resume execution after the supervisor responds;
-- return the final action together with the operator's decision;
-- simulate both normal and critical flows locally without requiring live Gemini calls.
-
-## Current architecture
-
-```mermaid
-flowchart TD
-    A["Incoming Customer Email"] --> B["process_email"]
-    B --> C["analyst_agent"]
-    C --> D["Gemini Classification"]
-
-    D --> E{"CRITICO?"}
-
-    E -->|"No - NORMALE"| F["Automatic Handling"]
-    F --> G["Courtesy Response"]
-
-    E -->|"Yes - CRITICO"| H["RequestInput: escalation_review"]
-    H --> I["Workflow Suspended"]
-    I --> J["Human Supervisor Decision"]
-    J --> K["Workflow Resumed"]
-    K --> L["Final Action"]
-```
-
-The workflow separates **AI classification** from **human decision making**.
-
-Gemini determines whether an email requires escalation, while sensitive cases remain under human supervision before the workflow can continue.
-
-## Classification logic
-
-Incoming emails are analyzed by the `analyst_agent`.
-
-The model is instructed to return one of two possible classifications:
-
-```text
-CRITICO
-NORMALE
-```
-
-An email is considered `CRITICO` when the customer:
-
-- expresses strong anger;
-- threatens legal action;
-- explicitly requests a refund.
-
-All other requests are classified as `NORMALE`.
-
-The classification instruction used by the agent follows this logic:
-
-```text
-Analizza questa email.
-
-Rispondi SOLO con la parola CRITICO se il cliente è arrabbiato,
-minaccia azioni legali o chiede esplicitamente un rimborso.
-
-Altrimenti rispondi NORMALE.
-```
-
-## Normal request flow
-
-A normal request does not require human intervention.
-
-Example:
-
-```text
-Can you check the delivery status of order #12345?
-```
-
-Expected classification:
-
-```text
-NORMALE
-```
-
-The workflow can then continue automatically and produce the normal customer-support response.
-
-Conceptually:
-
-```text
-Email
-  ↓
-Gemini
-  ↓
-NORMALE
-  ↓
-Automatic handling
-  ↓
-Courtesy response
-```
-
-## Critical request flow
-
-Critical requests require human supervision.
-
-Example:
-
-```text
-The product arrived broken!
-Refund my money immediately or I will take legal action!
-```
-
-Expected classification:
-
-```text
-CRITICO
-```
-
-Instead of completing the request automatically, the workflow emits a `RequestInput` identified as:
-
-```text
-escalation_review
-```
-
-The supervisor is asked how the case should be handled:
-
-```text
-Attenzione: rilevata email critica o richiesta di rimborso.
-Come procediamo? (es. Autorizza / Rifiuta)
-```
-
-The workflow remains suspended until a human decision is provided.
-
-For example:
-
-```text
-Autorizza
-```
-
-After receiving the decision, execution resumes and produces the final result:
-
-```text
-Pratica critica chiusa. Decisione operatore: Autorizza
-```
-
-The complete flow becomes:
-
-```text
-Critical Email
-     ↓
-   Gemini
-     ↓
-  CRITICO
-     ↓
-Human-in-the-Loop
-     ↓
-Workflow suspended
-     ↓
-Supervisor decision
-     ↓
-Workflow resumed
-     ↓
-Final action
-```
-
-## Human-in-the-Loop design
-
-The main architectural concept demonstrated by the project is the integration of **Human-in-the-Loop control inside an AI-agent workflow**.
-
-The language model is responsible for classification, but it does not autonomously complete sensitive workflows.
-
-When escalation is required, the agent:
-
-1. detects the critical request;
-2. emits a `RequestInput`;
-3. suspends execution;
-4. waits for a supervisor decision;
-5. receives the human response;
-6. resumes the existing workflow;
-7. returns the final result.
-
-This pattern makes it possible to combine AI automation with explicit human oversight for decisions that should not be handled autonomously.
+The original Gemini model identifier was not recoverable. The implementation uses a configurable `GEMINI_MODEL` variable, with `gemini-2.5-flash` as an example default. The precise courtesy-response text is also a reconstruction.
 
 ## Local verification
 
-The repository includes:
+The original capstone described an offline mocked simulation of a normal request and a critical request requiring review. The reconstructed project preserves both examples and adds assertions.
 
-```text
-test_local_support.py
-```
+The verification uses the actual ADK 2.2.0 workflow, runner, in-memory session service and interrupt events. Only Gemini generation is mocked; no API key or cloud account is required for the tests.
 
-This script provides a local mocked simulation of the workflow.
+| Scenario | Verified behavior |
+| --- | --- |
+| Routine email | Returns the courtesy response without interruption. |
+| Critical email | Suspends at `escalation_review` and does not complete before a response. |
+| Supervisor authorizes or refuses | Resumes with the corresponding simulated result, without repeating the model call. |
+| Unexpected classification | Requests human review. |
+| Invalid supervisor decision | Does not authorize or close the case. |
+| Empty message | Requests a valid email without calling the model. |
 
-The purpose of the simulation is to verify the main routing and HITL behavior without requiring a live Google Cloud or Gemini connection.
+The reconstructed source passed **18 automated tests** (11 unit cases and 7 ADK integration cases) on Python 3.12.16 with the original lock file, Google ADK 2.2.0 and Google GenAI 2.8.0. The two-scenario demonstration also completed successfully. ADK marks resumability as experimental in this version and emits dependency deprecation warnings. These checks do not measure Gemini classification reliability or demonstrate production safety.
 
-It covers two scenarios.
-
-### Normal email
-
-```text
-Email
-  ↓
-NORMALE
-  ↓
-Automatic response
-```
-
-### Critical email
-
-```text
-Email
-  ↓
-CRITICO
-  ↓
-Human escalation
-  ↓
-Workflow suspension
-  ↓
-Simulated supervisor response
-  ↓
-Workflow resumption
-```
-
-The local simulation does not represent a production email-delivery system. Its purpose is to demonstrate and verify the agent workflow.
-
-## Run locally
+## Getting started
 
 ### Requirements
 
-- Python;
-- `uv`;
-- project dependencies defined in `pyproject.toml`.
+Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/). The original course lock file is retained; Python 3.12.16 was used for the reconstruction checks.
 
-Clone the repository:
+Clone the repository and synchronize the locked environment:
 
 ```bash
 git clone https://github.com/lucalullo/customer-support-agent.git
 cd customer-support-agent
-```
-
-Synchronize the environment using the project's lock file:
-
-```bash
 uv sync --frozen
 ```
 
-Run the local simulation:
+Run the offline demonstration and automated tests:
 
 ```bash
-uv run python test_local_support.py
+uv run --frozen python test_local_support.py
+uv run --frozen pytest -q
 ```
 
-The simulation avoids live Gemini calls and can therefore be used to inspect the workflow without requiring an active cloud connection.
+### Optional live Gemini experiment
 
-## Expected simulation
+For interactive testing on your own machine, copy `.env.example` to `app/.env`, set your own Google API key, and select a Gemini model available to your account. Keep credentials outside version control. Start ADK's built-in local developer interface:
 
-The script demonstrates two main cases.
+```bash
+uv run --frozen adk web --host 127.0.0.1
+```
 
-### Test 1 - Normal request
+Select `app` in the interface. Use synthetic emails only. This optional live path requires network access and may incur API charges; it was not exercised during the offline verification. There is no custom frontend: the original materials did not establish its implementation, so the reconstructed package declares only `app/`.
 
-The email is classified as:
+## Repository structure
 
 ```text
-NORMALE
+customer-support-agent/
+├── app/
+│   ├── __init__.py
+│   └── agent.py
+├── tests/
+│   ├── integration/
+│   │   └── test_workflow.py
+│   └── unit/
+│       └── test_logic.py
+├── archive/
+│   ├── README.md
+│   ├── README.original.md
+│   ├── deployment_metadata.original.json
+│   └── test_local_support.original.py.txt
+├── .env.example
+├── .gitignore
+├── agents-cli-manifest.yaml
+├── GEMINI.md
+├── project-infographic.png
+├── pyproject.toml
+├── README.md
+├── test_local_support.py
+└── uv.lock
 ```
 
-and the workflow completes without requesting human intervention.
+The original Agents CLI manifest, course development guide and lock file are preserved. The packaging configuration is aligned with the reconstructed Python source. The original demonstration script, README and deployment record are retained separately in [archive/](archive/README.md); the historical deployment record is not an active configuration and no new deployment was performed.
 
-### Test 2 - Critical request
+## Limitations
 
-The email is classified as:
+- This is a course capstone and reconstructed demonstration, not a production support application.
+- The binary prompt-based classifier can misclassify messages, including adversarial instructions or requests outside the two categories. No labeled email benchmark or real Gemini evaluation was conducted here.
+- The workflow uses in-memory sessions for local verification; continuity across process restarts, user authentication and authorization have not been established.
+- The simulated supervisor decision does not trigger a refund, legal commitment, external email or ticketing operation.
+- No response-time improvement, data-loss prevention or production security claim is established by the mocked tests.
+- The exact original source, model revision and deployment behavior cannot be independently recovered from the provided files.
 
-```text
-CRITICO
-```
+## Related projects
 
-and the workflow:
+- [Building AI Agent](https://github.com/lucalullo/building-ai-agent)
+- [Building Supervised AI Agents](https://github.com/lucalullo/building-supervised-ai-agents)
 
-```text
-requests human input
-        ↓
-suspends execution
-        ↓
-receives the simulated supervisor decision
-        ↓
-resumes
-        ↓
-returns the final result
-```
+## License
 
-## Development approach
-
-The project was developed using **Google Antigravity** and follows the vibe coding workflow explored during the 5-Day AI Agents course.
-
-The implementation intentionally focuses on one specific architectural concept:
-
-> **Use AI for classification and automation, but keep a human decision point for sensitive customer-support cases.**
-
-Rather than building a complete customer-service platform, the project isolates this workflow so that the interaction between LLM reasoning, routing, state and human supervision remains easy to understand.
-
-## Technologies
-
-| Technology | Purpose |
-|---|---|
-| Python | Main implementation language |
-| Google ADK | Agent and workflow architecture |
-| Gemini | Natural-language email classification |
-| Human-in-the-Loop | Supervisor review for critical requests |
-| Google Antigravity | Agent-oriented development workflow |
-| `uv` | Dependency and environment management |
-
-## Current limitations
-
-The project is intentionally compact and educational:
-
-- classification currently uses the binary labels `CRITICO` and `NORMALE`;
-- classification quality depends on the LLM correctly interpreting the email;
-- the escalation policy is deliberately simple;
-- the provided local verification uses mocked model behavior;
-- the simulation is not a complete automated evaluation suite;
-- the local demonstration does not represent a production email-delivery infrastructure;
-- production systems would require stronger persistence, security, observability, evaluation and integration layers.
-
-These limitations reflect the scope of the capstone rather than the design of a complete production customer-support platform.
-
-## Possible extensions
-
-The same architecture could be extended with:
-
-- structured classification outputs;
-- additional escalation categories;
-- confidence-based routing;
-- persistent workflow sessions;
-- real email-provider integration;
-- CRM or ticketing-system integration;
-- retrieval from a customer-support knowledge base;
-- automated evaluation datasets;
-- security guardrails;
-- logging and observability;
-- production deployment.
-
-## Project status
-
-The current version represents the educational capstone implementation developed for the **5-Day AI Agents: Intensive Vibe Coding Course With Google**.
-
-Its main objective is to demonstrate a complete agentic pattern combining:
-
-```text
-LLM Classification
-        +
-Conditional Routing
-        +
-Human-in-the-Loop
-        +
-Workflow Suspension
-        +
-Workflow Resumption
-```
-
-The project can remain as a compact demonstration of this architecture while still allowing future improvements or production-oriented extensions.
-
-## Acknowledgements
-
-Developed as part of the **5-Day AI Agents: Intensive Vibe Coding Course With Google**.
-
-The course was hosted by Google through Kaggle and focused on agent development, vibe coding, tools, interoperability, security, evaluation and production-oriented AI-agent workflows.
+No repository-level software license was included in the original capstone repository. The original [Kaggle writeup](https://www.kaggle.com/competitions/vibecoding-agents-capstone-project/writeups/support-agent) is identified as CC BY 4.0; this is not a declaration of a license for the repository code. Third-party dependencies and course material remain subject to their own terms.
 
 ## Author
 
-Created by [Luca Lullo](https://github.com/lucalullo).
+Created by [Luca Lullo](https://github.com/lucalullo) as a Google/Kaggle course capstone using Google Antigravity. The missing implementation was reconstructed with AI-assisted development and checked with local mocked tests.
+
+[Portfolio](https://www.lucalullo.dev/) · [Kaggle](https://www.kaggle.com/lucalullo)

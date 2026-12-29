@@ -4,7 +4,7 @@ An educational Google ADK workflow for customer-support email triage, with human
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Google ADK](https://img.shields.io/badge/Google%20ADK-4285F4) ![Gemini](https://img.shields.io/badge/Gemini-8E75B2)
 
-[Course](https://www.kaggle.com/competitions/5-day-ai-agents-intensive-vibecoding-course-with-google) · [Kaggle writeup](https://www.kaggle.com/competitions/vibecoding-agents-capstone-project/writeups/support-agent)
+[Course](https://www.kaggle.com/competitions/5-day-ai-agents-intensive-vibecoding-course-with-google)
 
 [![Workflow diagram: Gemini classifies an email as normal or critical, with a template response for normal requests and a suspended ADK review for critical requests. The reconstruction was verified with mocked model responses.](project-infographic.png)](project-infographic.png)
 
@@ -126,7 +126,7 @@ The original Agents CLI manifest, course development guide and lock file are pre
 
 ## License
 
-No repository-level software license was included in the original capstone repository. The original [Kaggle writeup](https://www.kaggle.com/competitions/vibecoding-agents-capstone-project/writeups/support-agent) is identified as CC BY 4.0; this is not a declaration of a license for the repository code. Third-party dependencies and course material remain subject to their own terms.
+No repository-level software license was included in the original capstone repository. Third-party dependencies and course material remain subject to their own terms.
 
 ## Author
 

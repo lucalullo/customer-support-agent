@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1152" viewBox="0 0 2048 1152">
+  <title>Customer Support Agent - project overview</title>
+  <desc>A bilingual ticket workspace with source-bound replies, human approval and an offline demo. 183 backend tests passed with 91 percent combined coverage. Independent scoring and live service checks are pending.</desc>
+  <defs>
+    <style>
+      text {font-family: "Liberation Sans", "DejaVu Sans", sans-serif; fill:#192532}
+      .muted {fill:#556271}
+      .blue {fill:#24558b}
+      .teal {fill:#146f66}
+      .white {fill:#ffffff}
+      .light {fill:#c4d5e5}
+      .bold {font-weight:700}
+      .small {font-size:20px}
+      .body {font-size:24px}
+      .node-title {font-size:25px;font-weight:700}
+      .node-sub {font-size:21px;fill:#536170}
+      .arrow {fill:none;stroke:#24558b;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M1 1L5.5 3.5L1 6" fill="none" stroke="#24558b" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="2048" height="1152" fill="#ffffff"/>
+  <text x="60" y="63" font-size="29" class="bold">Luca Lullo</text>
+  <text x="1988" y="63" text-anchor="end" font-size="20" class="muted bold">PROJECT OVERVIEW / LOCAL DEMO</text>
+  <line x1="60" y1="81" x2="1988" y2="81" stroke="#d3d9e1" stroke-width="2"/>
+  <text x="60" y="121" font-size="20" class="blue bold">APPLIED AI / HUMAN-IN-THE-LOOP WORKFLOWS</text>
+  <text x="60" y="195" font-size="62" class="bold">Customer Support Agent</text>
+  <text x="60" y="244" font-size="29" class="muted">A bilingual ticket workspace with source-backed drafts and human approval.</text>
+
+  <rect x="60" y="303" width="1245" height="587" rx="8" fill="#ffffff" stroke="#d2dbe3" stroke-width="2"/>
+  <text x="92" y="356" font-size="32" class="bold">From incoming request to simulated reply</text>
+  <text x="92" y="390" font-size="23" class="muted">Local rules and lexical retrieval, with review before delivery.</text>
+  <line x1="92" y1="410" x2="1273" y2="410" stroke="#d3d9e1" stroke-width="2"/>
+
+  <rect x="391" y="430" width="583" height="70" rx="8" fill="#eaf0fa" stroke="#24558b" stroke-width="2"/>
+  <text x="683" y="456" text-anchor="middle" class="node-title blue">Incoming ticket</text>
+  <text x="683" y="484" text-anchor="middle" class="node-sub">Manual entry or synthetic email import</text>
+  <path d="M683 501V522" class="arrow" marker-end="url(#arrow)"/>
+
+  <rect x="391" y="524" width="583" height="72" rx="8" fill="#eaf0fa" stroke="#24558b" stroke-width="2"/>
+  <text x="683" y="551" text-anchor="middle" class="node-title blue">Local triage &amp; knowledge retrieval</text>
+  <text x="683" y="580" text-anchor="middle" class="node-sub">Category, risk and active team source</text>
+  <path d="M683 597V609H370V621" class="arrow" marker-end="url(#arrow)"/>
+  <path d="M683 609H994V621" class="arrow" marker-end="url(#arrow)"/>
+
+  <rect x="92" y="623" width="558" height="77" rx="8" fill="#e3f3ef" stroke="#19786e" stroke-width="2"/>
+  <text x="371" y="652" text-anchor="middle" class="node-title teal">Evidence available</text>
+  <text x="371" y="680" text-anchor="middle" class="node-sub">Cited excerpt for an assisted draft</text>
+  <rect x="713" y="623" width="559" height="77" rx="8" fill="#f3f5f7" stroke="#8895a4" stroke-width="2"/>
+  <text x="993" y="652" text-anchor="middle" class="node-title">Uncertain or sensitive request</text>
+  <text x="993" y="680" text-anchor="middle" class="node-sub">Abstain or route to a supervisor</text>
+  <path d="M371 701V713H683V724" class="arrow" marker-end="url(#arrow)"/>
+  <path d="M993 701V713H683" class="arrow"/>
+
+  <rect x="391" y="726" width="583" height="69" rx="8" fill="#eaf0fa" stroke="#24558b" stroke-width="2"/>
+  <text x="683" y="752" text-anchor="middle" class="node-title blue">Human review · approve or stop</text>
+  <text x="683" y="779" text-anchor="middle" class="node-sub">Exact draft revision, recipient and evidence</text>
+  <path d="M683 796V817" class="arrow" marker-end="url(#arrow)"/>
+  <rect x="391" y="819" width="583" height="52" rx="8" fill="#e3f3ef" stroke="#19786e" stroke-width="2"/>
+  <text x="683" y="852" text-anchor="middle" font-size="24" class="teal bold">Approved only: recheck → simulated receipt</text>
+
+  <rect x="1335" y="303" width="653" height="767" rx="8" fill="#f0f5f9" stroke="#d2dbe3" stroke-width="2"/>
+  <text x="1360" y="350" font-size="23" class="blue bold">TECHNICAL VERIFICATION</text>
+  <text x="1360" y="416" font-size="54" class="blue bold">183/183</text>
+  <text x="1962" y="416" text-anchor="end" font-size="54" class="teal bold">91%</text>
+  <text x="1360" y="446" font-size="21" class="muted">Backend tests passed</text>
+  <text x="1962" y="446" text-anchor="end" font-size="21" class="muted">Combined coverage</text>
+  <text x="1360" y="480" font-size="20" class="muted">Tested locally with PostgreSQL 18</text>
+  <line x1="1360" y1="500" x2="1962" y2="500" stroke="#cfd9e0" stroke-width="2"/>
+
+  <text x="1360" y="541" font-size="25" class="bold">Implemented in the local demo</text>
+  <rect x="1360" y="563" width="11" height="11" rx="2" fill="#24558b"/>
+  <text x="1386" y="575" class="body">Ticket history, assignment and notes</text>
+  <rect x="1360" y="604" width="11" height="11" rx="2" fill="#24558b"/>
+  <text x="1386" y="616" class="body">Versioned sources and role-based access</text>
+  <rect x="1360" y="645" width="11" height="11" rx="2" fill="#24558b"/>
+  <text x="1386" y="657" class="body">Approval, outbox, audit and analytics</text>
+  <rect x="1360" y="686" width="11" height="11" rx="2" fill="#24558b"/>
+  <text x="1386" y="698" class="body">React · FastAPI · PostgreSQL · Docker</text>
+
+  <line x1="1360" y1="726" x2="1962" y2="726" stroke="#cfd9e0" stroke-width="2"/>
+  <text x="1360" y="769" font-size="25" class="bold">Outstanding validation</text>
+  <text x="1360" y="808" class="body bold">Gmail and Gemini</text>
+  <text x="1360" y="835" font-size="22" class="muted">Trial connectors tested offline. Live checks pending.</text>
+  <text x="1360" y="879" class="body bold">Held-out routing benchmark</text>
+  <text x="1360" y="906" font-size="22" class="muted">80 synthetic requests, not yet scored.</text>
+  <text x="1360" y="950" class="body bold">Production suitability</text>
+  <text x="1360" y="977" font-size="22" class="muted">Independent review and operational checks pending.</text>
+  <text x="1360" y="1037" font-size="20" class="blue bold">VERSION 1.0.0 · LOCAL DEMO</text>
+
+  <rect x="60" y="911" width="1245" height="159" rx="8" fill="#14293b"/>
+  <text x="84" y="949" font-size="21" class="light bold">PROJECT TAKEAWAY</text>
+  <text x="84" y="989" font-size="28" class="white">A tested local workflow that separates assistance from authorization.</text>
+  <text x="84" y="1024" font-size="27" class="white">Technical tests verify behavior, not real-world AI accuracy or safety.</text>
+
+  <line x1="60" y1="1093" x2="1988" y2="1093" stroke="#d3d9e1" stroke-width="2"/>
+  <text x="60" y="1125" font-size="20" class="muted">Luca Lullo / Customer Support Agent · Local demo</text>
+  <text x="1988" y="1125" text-anchor="end" font-size="19" class="muted bold">SOURCE: LOCAL VERIFICATION RECORD AND PROJECT DOCUMENTATION</text>
+</svg>

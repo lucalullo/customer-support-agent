@@ -1,0 +1,34 @@
+services:
+  api:
+    environment:
+      SUPPORT_TRIAL: gmail
+  mailbox:
+    profiles: [trial]
+    build: ./backend
+    command: ["python","-m","support.trial_cli"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - client:/run/client:ro
+    networks: [default, trial]
+    secrets: [desktop_client, mail_trial]
+    ports:
+      - "127.0.0.1:8765:8765"
+networks:
+  trial: {}
+secrets:
+  desktop_client:
+    file: ./.trial/desktop.json
+  mail_trial:
+    file: ./.trial/mail.json
+volumes:
+  web:
+    name: "${COMPOSE_PROJECT_NAME}-gmail-trial-web"
+  data:
+    name: "${COMPOSE_PROJECT_NAME}-gmail-trial-data"
+  private:
+    name: "${COMPOSE_PROJECT_NAME}-gmail-trial-private"
+  client:
+    name: "${COMPOSE_PROJECT_NAME}-gmail-trial-client"

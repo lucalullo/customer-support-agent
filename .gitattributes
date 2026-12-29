@@ -1,0 +1,12 @@
+*.sh text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.png binary
+*.jsonl text eol=lf
+*.eml text eol=lf
+*.py text eol=lf
+backend/uv.lock text eol=lf
+backend/Dockerfile text eol=lf
+backend/pyproject.toml text eol=lf
+*.yml text eol=lf
+*.svg text eol=lf

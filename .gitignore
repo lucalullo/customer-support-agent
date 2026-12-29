@@ -202,3 +202,52 @@ my_env.tfvars
 
 # A2A Inspector
 tools/a2a-inspector/
+
+# Local v1 tooling and test output
+/.phase1/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.taste-skill/
+/frontend/test-results/
+/frontend/.playwright-results/
+/frontend/playwright-report/
+/.phase5/
+/.phase6/
+/.delivery/
+/.phase7/
+backend/.coverage*
+backend/coverage.xml
+/.taste-skill/
+.ruff_cache/
+/.mypy_cache/
+
+# Reserved evaluation and private reviewer material (never publish)
+/evaluation/
+/custodian.json
+/independent-review.zip
+/Relazione-finale.md
+/Inventario.md
+/SHA256SUMS.txt
+/.phase8/
+/.release/
+/.trial/
+
+# Local release reports
+/Relazione-RC*.md
+/Inventario-RC*.md
+/SHA256-RC*.txt
+/validation-rc*.md
+/.phase9/
+
+# Private local evaluation and delivery files
+/.phase*/
+/custodian*.json
+/independent-review*.zip
+/review.csv
+/protocol-freeze*.json
+/validation-dev*.md
+/Stato-verifiche*.md
+/test-results*.md
+/Inventario*.md
+/SHA256SUMS*.txt
+/customer-support-agent-*.zip

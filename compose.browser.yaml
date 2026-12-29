@@ -1,0 +1,20 @@
+services:
+  api:
+    ports: !reset []
+  browser:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.browser
+    profiles: [browser]
+    shm_size: 1gb
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    volumes:
+      - type: tmpfs
+        target: /workspace/test-results
+    environment:
+      NO_PROXY: localhost,127.0.0.1,api
+      no_proxy: localhost,127.0.0.1,api

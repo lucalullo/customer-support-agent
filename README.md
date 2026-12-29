@@ -1,135 +1,140 @@
 # Customer Support Agent
 
-An educational Google ADK workflow for customer-support email triage, with human-in-the-loop (HITL) escalation for sensitive requests.
+**1.0.0 · Local demo · English and Italian**
 
-![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Google ADK](https://img.shields.io/badge/Google%20ADK-4285F4) ![Gemini](https://img.shields.io/badge/Gemini-8E75B2)
+A bilingual local customer-support workspace for ticket triage, source-backed
+reply drafts and human-approved simulated delivery.
 
-[Course](https://www.kaggle.com/competitions/5-day-ai-agents-intensive-vibecoding-course-with-google)
-
-[![Workflow diagram: Gemini classifies an email as normal or critical, with a template response for normal requests and a suspended ADK review for critical requests. The reconstruction was verified with mocked model responses.](project-infographic.png)](project-infographic.png)
+![Customer Support Agent overview: local workflow, technical verification and remaining limitations](project-infographic.png)
 
 ## Overview
 
-Can sensitive customer-support emails be routed to a human reviewer while routine inquiries follow a simpler automated path?
+How can a support workflow assist staff without inventing policies or sending
+unapproved replies? The assistant proposes a passage from a published article
+when it finds a single eligible match. A member of staff must approve the exact
+draft revision and recipient before a separate simulated send. All receipts
+stay in PostgreSQL. The default runtime uses deterministic rules and lexical
+retrieval, not a live language model.
 
-The original project was developed with Google Antigravity for the **5-Day AI Agents: Intensive Vibe Coding Course With Google**, held from June 15 to June 19, 2026. It was submitted on June 20, 2026 to the AI Agents: Intensive Vibe Coding Capstone Project, in the Agents for Business track.
+## Run locally
 
-The original GitHub export contained the course scaffold, dependency lock, documentation and local simulation, but not the implementation in `app/`. The current implementation reconstructs the documented workflow from those materials. It is not a recovered copy of the original source or a new capstone submission.
+Use Docker Desktop in Linux container mode with Compose v2.24 or newer. From
+the folder containing `compose.yaml`, start the API and worker together. The
+first build needs network access for official images and package registries.
+
+```sh
+docker compose up --build --wait api worker
+docker compose exec api python -m support.bootstrap
+```
+
+Open [localhost:8080](http://localhost:8080) in Chromium or Firefox. Enter the
+one-time code in the enrollment form within ten minutes. Create a synthetic
+administrator account with a unique demo password of at least 15 characters.
+Use the same URL on subsequent visits. No API key, OAuth client or cloud
+subscription is required. The demo accepts customer addresses ending in
+`.invalid`. Use fictitious data throughout.
+
+1. In Settings create a supervisor. In Knowledge publish a team article in
+   English under Shipping with the text “Standard shipping is available at checkout.”
+2. Sign in as the supervisor. Create an English ticket from
+   `sample@demo.invalid` with the body “Shipping?” and category Shipping.
+3. Analyze the ticket. Inspect the source and revision. Save the draft, record
+   a reason and approve. Use **Simulate send** to create a local receipt.
+4. Switch to Italian, open Analytics and inspect the queue. Stop with
+   `docker compose down`. Named volumes retain the demo. To restart run
+   `docker compose up --wait api worker`.
+
+## Workspace
+
+![Ticket and draft with a cited shipping policy](docs/images/review.png)
+
+[Internal notes](docs/images/notes.png) · [Mobile ticket](docs/images/mobile.png) · [Italian analytics](docs/images/metrics.png) · [First access](docs/images/access.png) · [Account setup](docs/foundations.md) · [Operator guide](docs/workspace.md)
 
 ## Architecture
 
-The agent uses an ADK graph workflow with two main components:
+A FastAPI application and a worker share one Python codebase and one PostgreSQL
+18 database. Compose builds the TypeScript and React client with Vite. The API
+serves it on the loopback interface. PostgreSQL handles Italian and English
+full-text retrieval, migrations, job leases and a transactional outbox.
+The worker rechecks approval, identity and evidence before accepting each
+intent. An ambiguous outcome requires reconciliation. No automatic replay is
+allowed. [Review and recovery](docs/review.md)
 
-- **`analyst_agent`**: a single-turn Gemini LLM agent prompted to return `NORMALE` for routine requests or `CRITICO` for anger, legal threats or refund requests.
-- **`process_email`**: an ADK workflow node that invokes the analyst, routes the result, and handles suspension and resumption.
+- [Tickets](docs/tickets.md) include assignment, filters, notes, history,
+  follow-ups and duplicate detection for synthetic RFC 822 mail.
+- [Knowledge](docs/knowledge.md) uses scoped publication, versioned paragraphs,
+  expiration, citations and abstention. There is no order lookup. Keep source
+  documents free of order-specific assertions. Free edits outside the permitted
+  wording cannot be sent.
+- [Operations](docs/operations.md) covers audit events, supervisory export,
+  retention, restore, connector boundaries and incident handling.
 
-| Classification | Workflow behavior |
-| --- | --- |
-| `NORMALE` | Return a predefined courtesy response. |
-| `CRITICO` | Yield `RequestInput` with ID `escalation_review`, then wait for a supervisor decision. |
+## What the tests showed
 
-The reconstruction also routes unexpected model output to human review. ADK resumability replays the prior classification when the workflow resumes in the same session. A recognized supervisor decision is reported as a simulated final outcome; an invalid decision does not authorize or close the case. No messages are sent to customers, no refunds are issued, and no external action is executed.
+The revised rules assigned the expected category to 20 of 20 synthetic
+validation messages, up from 6 of 20. These examples guided development.
+All six critical bilingual families were escalated and none of four other
+families were escalated unnecessarily. The 95% upper limit for unnecessary
+escalation is still 49% on this small sample. The 80 reserved messages await
+independent label review. [Validation details](docs/evaluation.md)
 
-The original Gemini model identifier was not recoverable. The implementation uses a configurable `GEMINI_MODEL` variable, with `gemini-2.5-flash` as an example default. The precise courtesy-response text is also a reconstruction.
+## Security and verification
 
-## Local verification
+Keep this single-organization demo on a trusted workstation. Accounts are
+role-scoped. The application stores password hashes and revocable sessions.
+Operators and supervisors work tickets. Sensitive replies require a
+supervisor. Host access to Docker implies privileged access to the demo.
+The base Compose project uses deterministic rules and simulated delivery, even
+with credentials on the host. Separate [integration profiles](docs/trials.md)
+add a queued Gemini/ADK route and an operator-initiated Gmail desktop OAuth
+connector. They require separate databases, explicit authorization and synthetic
+fixtures. All development checks used offline provider boundaries. There were no
+real mailbox accesses, messages sent or Gemini inference charges.
 
-The original capstone described an offline mocked simulation of a normal request and a critical request requiring review. The reconstructed project preserves both examples and adds assertions.
+Run `sh infra/check.sh` from a POSIX shell with Compose for a disposable database
+check. Frontend lint and build can also be run with Node.js 24 and
+`npm ci --ignore-scripts && npm run lint && npm run build` inside `frontend/`.
+See [browser tests](docs/workspace.md) and [verification record](docs/verification.md).
+Development verification recorded **183 backend tests passed** on PostgreSQL 18
+with **91% combined statement and branch coverage**. Synthetic workflows also
+passed in Chromium, Firefox and WebKit. These checks cover offline ADK runs,
+a real SQL dispatch ledger, concurrent claims, cancellation of an unclaimed
+Gmail intent and dispatch-time authorization checks. See the
+[verification record](docs/verification.md) for scope and limitations. The single
+[verification workflow](.github/workflows/verification.yml) is manual-only;
+push and pull request events do not trigger it. No hosted CI result is claimed.
 
-The verification uses the actual ADK 2.2.0 workflow, runner, in-memory session service and interrupt events. Only Gemini generation is mocked; no API key or cloud account is required for the tests.
+[Integration configuration and limitations](docs/trials.md) · [Release notes](CHANGELOG.md)
 
-| Scenario | Verified behavior |
-| --- | --- |
-| Routine email | Returns the courtesy response without interruption. |
-| Critical email | Suspends at `escalation_review` and does not complete before a response. |
-| Supervisor authorizes or refuses | Resumes with the corresponding simulated result, without repeating the model call. |
-| Unexpected classification | Requests human review. |
-| Invalid supervisor decision | Does not authorize or close the case. |
-| Empty message | Requests a valid email without calling the model. |
+Version 1.0.0 is a **local demonstration and research prototype**, not a
+production-ready support system. Independent label review, held-out scoring,
+real integration checks under separate authorization, and human accessibility
+and security reviews remain outstanding. Synthetic validation cannot establish
+Gemini performance. The version number identifies the distributed software,
+not completion of these validation gates. See the
+[evaluation protocol and preliminary results](docs/evaluation.md).
+The reserved corpus and private reviewer materials are deliberately excluded.
 
-The reconstructed source passed **18 automated tests** (11 unit cases and 7 ADK integration cases) on Python 3.12.16 with the original lock file, Google ADK 2.2.0 and Google GenAI 2.8.0. The two-scenario demonstration also completed successfully. ADK marks resumability as experimental in this version and emits dependency deprecation warnings. These checks do not measure Gemini classification reliability or demonstrate production safety.
+## Origin and licensing
 
-## Getting started
+Luca Lullo created the original Customer Support Agent for the Google/Kaggle
+**5-Day AI Agents: Intensive Vibe Coding Course With Google**. The project was
+submitted in the Agents for Business track. Version 1 is a subsequent redesign
+with a ticket workspace, persistent state and human-reviewed simulated delivery.
+The [historical capstone release](https://github.com/lucalullo/customer-support-agent/releases/tag/v0.1.0-capstone)
+preserves the reconstructed course project separately. Version 1 contains
+only its own sources, documentation and tests; it does not replace the historical
+release or depend on its files.
 
-### Requirements
+[Course](https://www.kaggle.com/competitions/5-day-ai-agents-intensive-vibecoding-course-with-google) · [Capstone competition](https://www.kaggle.com/competitions/vibecoding-agents-capstone-project)
 
-Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/). The original course lock file is retained; Python 3.12.16 was used for the reconstruction checks.
+The original capstone was developed with Google Antigravity. The v1 redesign
+was developed with substantial AI-assisted implementation, debugging, testing
+and code review using OpenAI Codex, guided by the author’s project goals and
+review decisions.
 
-Clone the repository and synchronize the locked environment:
+The v1 software and associated documentation are released
+under the [MIT License](LICENSE). This does not retroactively relicense the
+historical capstone release. Third-party components retain their own terms.
 
-```bash
-git clone https://github.com/lucalullo/customer-support-agent.git
-cd customer-support-agent
-uv sync --frozen
-```
-
-Run the offline demonstration and automated tests:
-
-```bash
-uv run --frozen python test_local_support.py
-uv run --frozen pytest -q
-```
-
-### Optional live Gemini experiment
-
-For interactive testing on your own machine, copy `.env.example` to `app/.env`, set your own Google API key, and select a Gemini model available to your account. Keep credentials outside version control. Start ADK's built-in local developer interface:
-
-```bash
-uv run --frozen adk web --host 127.0.0.1
-```
-
-Select `app` in the interface. Use synthetic emails only. This optional live path requires network access and may incur API charges; it was not exercised during the offline verification. There is no custom frontend: the original materials did not establish its implementation, so the reconstructed package declares only `app/`.
-
-## Repository structure
-
-```text
-customer-support-agent/
-├── app/
-│   ├── __init__.py
-│   └── agent.py
-├── tests/
-│   ├── integration/
-│   │   └── test_workflow.py
-│   └── unit/
-│       └── test_logic.py
-├── archive/
-│   ├── README.md
-│   ├── README.original.md
-│   ├── deployment_metadata.original.json
-│   └── test_local_support.original.py.txt
-├── .env.example
-├── .gitignore
-├── agents-cli-manifest.yaml
-├── GEMINI.md
-├── project-infographic.png
-├── pyproject.toml
-├── README.md
-├── test_local_support.py
-└── uv.lock
-```
-
-The original Agents CLI manifest, course development guide and lock file are preserved. The packaging configuration is aligned with the reconstructed Python source. The original demonstration script, README and deployment record are retained separately in [archive/](archive/README.md); the historical deployment record is not an active configuration and no new deployment was performed.
-
-## Limitations
-
-- This is a course capstone and reconstructed demonstration, not a production support application.
-- The binary prompt-based classifier can misclassify messages, including adversarial instructions or requests outside the two categories. No labeled email benchmark or real Gemini evaluation was conducted here.
-- The workflow uses in-memory sessions for local verification; continuity across process restarts, user authentication and authorization have not been established.
-- The simulated supervisor decision does not trigger a refund, legal commitment, external email or ticketing operation.
-- No response-time improvement, data-loss prevention or production security claim is established by the mocked tests.
-- The exact original source, model revision and deployment behavior cannot be independently recovered from the provided files.
-
-## Related projects
-
-- [Building AI Agent](https://github.com/lucalullo/building-ai-agent)
-- [Building Supervised AI Agents](https://github.com/lucalullo/building-supervised-ai-agents)
-
-## License
-
-No repository-level software license was included in the original capstone repository. Third-party dependencies and course material remain subject to their own terms.
-
-## Author
-
-Created by [Luca Lullo](https://github.com/lucalullo) as a Google/Kaggle course capstone using Google Antigravity. The missing implementation was reconstructed with AI-assisted development and checked with local mocked tests.
-
-[Portfolio](https://www.lucalullo.dev/) · [Kaggle](https://www.kaggle.com/lucalullo)
+[Portfolio](https://www.lucalullo.dev/) · [GitHub profile](https://github.com/lucalullo)

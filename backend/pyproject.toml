@@ -1,0 +1,45 @@
+[project]
+name = "customer-support"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.121,<1",
+    "pydantic>=2.11,<3",
+    "sqlalchemy>=2.0,<2.1",
+    "alembic>=1.17,<2",
+    "psycopg[binary]>=3.2,<4",
+    "argon2-cffi>=25.1,<26",
+    "uvicorn>=0.38,<1",
+]
+
+[project.optional-dependencies]
+ai = [
+    "google-adk>=2.2,<3",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2",
+    "pytest>=9,<10",
+    "ruff>=0.14,<1",
+    "mypy>=1.18,<2",
+    "coverage>=7.18.1",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+strict = true

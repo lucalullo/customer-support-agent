@@ -1,0 +1,14 @@
+services:
+  api:
+    ports: !reset []
+  test:
+    build:
+      context: ./backend
+      target: test
+    volumes:
+      - client:/run/client:ro
+      - private:/run/private:ro
+    command: ["pytest", "-q"]
+    depends_on:
+      db:
+        condition: service_healthy

@@ -1,0 +1,67 @@
+name: Local-demo verification
+
+# Opt-in only. Publishing or pushing the repository does not start this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      browser_tests:
+        description: Run isolated Chromium, Firefox and WebKit workflows
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend, PostgreSQL and runtime smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the disposable Compose environment
+        run: sh infra/check.sh
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint, type-check and build with locked dependencies
+        run: |
+          docker run --rm --volume "$PWD/frontend:/workspace" --workdir /workspace \
+            node:24-bookworm-slim sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm run lint && npm run build'
+
+  browser:
+    name: Browser - ${{ matrix.browser }}
+    if: ${{ inputs.browser_tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the synthetic end-to-end workflow
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          qa=(docker compose -p support-ci-browser -f compose.yaml -f compose.browser.yaml)
+          trap '"${qa[@]}" down --volumes --rmi local' EXIT
+          "${qa[@]}" up --build --wait api worker
+          "${qa[@]}" build browser
+          "${qa[@]}" exec -T api python -m support.bootstrap |
+            "${qa[@]}" run --rm -T --no-deps browser "$BROWSER"

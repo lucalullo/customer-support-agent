@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+WORKDIR /workspace
+COPY package*.json ./
+RUN npm ci --ignore-scripts --registry=https://registry.npmjs.org/ --no-audit --no-fund
+COPY playwright.config.ts ./
+COPY tests tests
+ENV CI=1
+ENTRYPOINT ["sh","tests/run.sh"]

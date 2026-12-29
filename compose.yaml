@@ -1,0 +1,82 @@
+name: support-demo
+services:
+  db:
+    image: postgres:18-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+    environment:
+      POSTGRES_DB: support
+      POSTGRES_PASSWORD_FILE: /run/private/admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        umask 077
+        for key in admin app; do
+          if [ ! -s /run/private/$$key ]; then
+            head -c 36 /dev/urandom | base64 > /run/private/$$key
+          fi
+        done
+        chown postgres /run/private/app
+        install -m 400 -o 10001 /run/private/app /run/client/password
+        umask 022
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - data:/var/lib/postgresql
+      - private:/run/private
+      - client:/run/client
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "support", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    build: ./backend
+    command: ["python", "-m", "support.migrate"]
+    volumes:
+      - private:/run/private:ro
+    user: "0:0"
+    depends_on:
+      db:
+        condition: service_healthy
+  worker:
+    build: ./backend
+    command: ["python", "-m", "support.worker"]
+    restart: on-failure:3
+    volumes:
+      - client:/run/client:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  frontend:
+    build: ./frontend
+    network_mode: none
+    volumes:
+      - web:/web
+  api:
+    build: ./backend
+    networks: [default, local]
+    ports:
+      - "127.0.0.1:8080:8000"
+    volumes:
+      - client:/run/client:ro
+      - web:/app/web:ro
+    depends_on:
+      frontend:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+networks:
+  local: {}
+  default:
+    internal: true
+volumes:
+  web:
+  data:
+  private:
+  client:

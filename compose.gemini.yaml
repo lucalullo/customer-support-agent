@@ -1,0 +1,27 @@
+services:
+  api:
+    environment:
+      SUPPORT_TRIAL: gemini
+  worker:
+    build:
+      context: ./backend
+      target: integration
+    networks: [default, trial_ai]
+    command: ["python","-m","support.worker","--gemini-trial"]
+    secrets: [gemini_key, trial_model]
+networks:
+  trial_ai: {}
+secrets:
+  gemini_key:
+    file: ./.trial/model.key
+  trial_model:
+    file: ./.trial/model.json
+volumes:
+  web:
+    name: "${COMPOSE_PROJECT_NAME}-gemini-trial-web"
+  data:
+    name: "${COMPOSE_PROJECT_NAME}-gemini-trial-data"
+  private:
+    name: "${COMPOSE_PROJECT_NAME}-gemini-trial-private"
+  client:
+    name: "${COMPOSE_PROJECT_NAME}-gemini-trial-client"

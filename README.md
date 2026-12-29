@@ -115,7 +115,7 @@ not completion of these validation gates. See the
 [evaluation protocol and preliminary results](docs/evaluation.md).
 The reserved corpus and private reviewer materials are deliberately excluded.
 
-## Origin and licensing
+## Origin and development
 
 Luca Lullo created the original Customer Support Agent for the Google/Kaggle
 **5-Day AI Agents: Intensive Vibe Coding Course With Google**. The project was
@@ -133,8 +133,14 @@ was developed with substantial AI-assisted implementation, debugging, testing
 and code review using OpenAI Codex, guided by the author’s project goals and
 review decisions.
 
+## License
+
 The v1 software and associated documentation are released
 under the [MIT License](LICENSE). This does not retroactively relicense the
 historical capstone release. Third-party components retain their own terms.
 
-[Portfolio](https://www.lucalullo.dev/) · [GitHub profile](https://github.com/lucalullo)
+## Author
+
+Created by [Luca Lullo](https://github.com/lucalullo).
+
+[Portfolio](https://www.lucalullo.dev/) · [Kaggle](https://www.kaggle.com/lucalullo) · [GitHub](https://github.com/lucalullo)

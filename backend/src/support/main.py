@@ -80,7 +80,7 @@ def ready() -> Response:
         with engine.connect() as conn:
             conn.execute(
                 text(
-                    "SELECT u.id,t.id,r.id,o.id,m.digest FROM users u,tickets t,ai_runs r,outbox o,retired_messages m LIMIT 0"
+                    "SELECT u.id,t.id,t.triage_state,r.id,o.id,m.digest FROM users u,tickets t,ai_runs r,outbox o,retired_messages m LIMIT 0"
                 )
             )
     except SQLAlchemyError:

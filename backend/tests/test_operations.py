@@ -10,7 +10,7 @@ from support.retention import sweep
 from support.worker import step
 from tests.conftest import owner
 from tests.test_review import decide, proposed
-from tests.test_tickets import mail, path, staff
+from tests.test_tickets import check_case, mail, path, staff
 
 
 def test_access_and_export(admin: TestClient) -> None:
@@ -39,11 +39,15 @@ def test_access_and_export(admin: TestClient) -> None:
 
 
 def close_case(lead: TestClient, tid: int) -> None:
-    for version, state in enumerate(["OPEN", "RESOLVED", "CLOSED"], 1):
-        assert (
-            lead.patch(f"{path}/{tid}", json={"version": version, "status": state}).status_code
-            == 200
-        )
+    url = f"{path}/{tid}"
+    opened = lead.patch(url, json={"version": 1, "status": "OPEN"})
+    assert opened.status_code == 200
+    version = 2
+    if opened.json()["triage_state"] == "pending":
+        check_case(lead, url, version)
+        version += 1
+    for v, state in enumerate(["RESOLVED", "CLOSED"], version):
+        assert lead.patch(url, json={"version": v, "status": state}).status_code == 200
 
 
 def test_retention(admin: TestClient) -> None:

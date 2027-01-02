@@ -1,5 +1,7 @@
 # Technical verification
 
+> Historical record from the v1.0.0 project. For the later workspace and its current verification limits, see [Focus](focus.md) and [the routing study](routing.md).
+
 This record summarizes the local development evidence for the implementation
 packaged as version 1.0.0. The release packaging aligns the project version,
 documentation and infographic without modifying application or test behavior.
@@ -81,6 +83,12 @@ only in the application version as documented in [evaluation](evaluation.md).
 The test runtime included development and optional AI dependencies. A fresh
 installation using the unmodified Dockerfiles remains unverified in this pass.
 No hosted workflow, external mailbox or remote model was used.
+
+## Current verification
+
+The later [2.0.0 checks](lifecycle.md#checks-after-s4) supersede the earlier
+container installation limitation. The original Dockerfiles built successfully
+in a temporary, network-isolated Compose project.
 
 ## Outstanding validation
 

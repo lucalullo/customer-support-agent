@@ -31,7 +31,13 @@ def setup_case(agent: TestClient, body: str = "Shipping?") -> tuple[str, dict]:
 def save(agent: TestClient, url: str, run: dict, body: str, previous: int = 0) -> dict:
     result = agent.post(
         url + "/drafts",
-        json={"run_id": run["run_id"], "body": body, "version": 1, "previous": previous},
+        json={
+            "run_id": run["run_id"],
+            "body": body,
+            "version": 1,
+            "screening": "checked",
+            "previous": previous,
+        },
     )
     assert result.status_code == 201, result.text
     return result.json()
@@ -170,7 +176,13 @@ def test_block_edit(admin: TestClient, agent: TestClient, lead: TestClient) -> N
     assert (
         agent.post(
             url + "/drafts",
-            json={"version": 1, "previous": 1, "run_id": run["run_id"], "body": "older edit"},
+            json={
+                "version": 1,
+                "screening": "checked",
+                "previous": 1,
+                "run_id": run["run_id"],
+                "body": "older edit",
+            },
         ).status_code
         == 409
     )

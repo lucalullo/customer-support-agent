@@ -11,6 +11,8 @@ import {
   Settings2,
   Languages,
   ArrowLeft,
+  Menu,
+  X,
   PanelLeftClose,
   LockKeyhole,
   Eye,
@@ -36,6 +38,8 @@ import { InboxPage, Dashboard } from "./Inbox";
 import { TicketPage } from "./Ticket";
 import { Library, Settings } from "./Settings";
 import "./workspace.css";
+import "../demo/type.css";
+import "./focus-app.css";
 
 function Language({ switchLanguage }: { switchLanguage: () => void }) {
   const lang = useContext(Lang);
@@ -221,6 +225,13 @@ function Shell({ change, end }: { change: () => void; end: () => void }) {
   const [minimized, minimize] = useState(false);
   const [generation, reload] = useState(0);
   const target = useRef<HTMLElement>(null);
+  const mobile = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 781px)");
+    const close = () => { if (wide.matches) mobile.current?.close(); };
+    wide.addEventListener("change",close);
+    return () => wide.removeEventListener("change",close);
+  }, []);
   const menu = [
     {
       id: "overview",
@@ -254,6 +265,25 @@ function Shell({ change, end }: { change: () => void; end: () => void }) {
     open: (id: number) => visit(screen === "review" ? "review" : "tickets", id),
     newCase: () => visit("tickets", 0),
   };
+  const navigation = (
+    <nav aria-label={t("Navigazione principale", "Main navigation")}>
+          {visible.map(({ id, name, icon: Icon }) => (
+            <button
+              key={id}
+              title={name}
+              aria-label={name}
+              aria-current={screen === id ? "page" : undefined}
+              onClick={() => {
+                mobile.current?.close();
+                visit(id);
+              }}
+            >
+              <Icon />
+              <span>{name}</span>
+            </button>
+          ))}
+        </nav>
+  );
   let view: ReactNode;
   if (ticket !== undefined)
     view = (
@@ -284,20 +314,7 @@ function Shell({ change, end }: { change: () => void; end: () => void }) {
       </a>
       <aside className="rail">
         <Brand />
-        <nav aria-label={t("Navigazione principale", "Main navigation")}>
-          {visible.map(({ id, name, icon: Icon }) => (
-            <button
-              key={id}
-              title={name}
-              aria-label={name}
-              aria-current={screen === id ? "page" : undefined}
-              onClick={() => visit(id)}
-            >
-              <Icon />
-              <span>{name}</span>
-            </button>
-          ))}
-        </nav>
+        {navigation}
         <div className="profile">
           <b className="initial">{user.username.slice(0, 2).toUpperCase()}</b>
           <div>
@@ -306,8 +323,23 @@ function Shell({ change, end }: { change: () => void; end: () => void }) {
           </div>
         </div>
       </aside>
+      <dialog className="menuSheet" ref={mobile} aria-labelledby="menu-name" onClick={(event) => {
+        if (event.target === event.currentTarget) mobile.current?.close();
+      }}>
+        <div>
+          <div className="row">
+            <h2 id="menu-name">{t("Menu", "Menu")}</h2>
+            <button type="button" className="icon" aria-label={t("Chiudi menu","Close menu")} onClick={()=>mobile.current?.close()}><X /></button>
+          </div>
+          {navigation}
+          <div className="user"><strong>{user.username}</strong><small>{fmt(user.role)}</small></div>
+        </div>
+      </dialog>
       <div className="workspace">
-        <header className="top">
+        <header className="top" aria-label={t("Area di lavoro","Workspace")}>
+          <button type="button" className="icon openMenu" aria-label={t("Apri navigazione","Open navigation")} aria-haspopup="dialog" onClick={()=>mobile.current?.showModal()}>
+            <Menu/>
+          </button>
           <div className="row">
             <button
               aria-expanded={!minimized}
@@ -326,7 +358,7 @@ function Shell({ change, end }: { change: () => void; end: () => void }) {
               <span className="current">{label}</span>
             )}
           </div>
-          <div className="row">
+          <div className="row topTools">
             <span className="demo">
               <Environment />
             </span>

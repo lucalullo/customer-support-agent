@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
@@ -6,6 +7,7 @@ from sqlalchemy import Connection, text
 
 from support.auth import DB, Actor, Admin
 from support.db import audit
+from support.providers import normalize, topic, unsafe_reply, untrusted
 from support.tickets import Category, Input, Language, Record
 
 router = APIRouter(prefix="/documents")
@@ -43,7 +45,7 @@ def chunks(body: str) -> list[str]:
                 parts.append(current)
                 current = ""
             continue
-        if len(current) + len(line) + 1 > 1200:
+        if len(current) + len(line) + int(bool(current)) > 1200:
             raise HTTPException(422, "Use paragraphs up to 1200 characters")
         current = (current + " " + line).strip()
     if current:
@@ -171,7 +173,7 @@ def read(doc: int, revision: int, actor: Actor, db: DB) -> Record:
 
 def retrieve(
     db: Connection,
-    actor: Actor,
+    actor: Actor | None,
     query: str,
     language: Language,
     category: Category,
@@ -179,25 +181,78 @@ def retrieve(
     customer_safe: bool = False,
 ) -> list[Record]:
     # Scope is applied before ranking. Only team material can become a customer excerpt.
+    # Lock the cited revision through the current authorization transaction.
+    lock = " FOR SHARE OF d" if customer_safe else ""
     rows = db.execute(
-        text("""
+        text(
+            """
         WITH terms AS (SELECT plainto_tsquery(
           CASE WHEN :lang='it' THEN 'italian'::regconfig ELSE 'english'::regconfig END,:query) AS q)
-        SELECT d.id,v.revision,c.position,v.title,c.body,ts_rank_cd(c.search,terms.q) AS rank
+        SELECT d.id,v.revision,c.position,v.title,c.body,ts_rank_cd(c.search,terms.q) AS rank,
+        :safe AND EXISTS (
+          SELECT FROM document_chunks peer WHERE peer.document_id=d.id
+          AND peer.revision=v.revision AND peer.position<>c.position
+        ) AS partial
         FROM documents d JOIN document_versions v ON d.id=v.document_id AND d.current_revision=v.revision
         JOIN document_chunks c ON c.document_id=d.id AND c.revision=v.revision CROSS JOIN terms
-        WHERE d.state='active' AND (v.valid_until IS NULL OR v.valid_until>now())
+        WHERE d.state='active' AND (v.valid_until IS NULL OR v.valid_until>clock_timestamp())
         AND (d.scope='team' OR :lead) AND v.language=:lang AND v.category=:category
         AND c.search @@ terms.q ORDER BY rank DESC, d.id,c.position LIMIT 5
-    """),
+    """
+            + lock
+        ),
         dict(
             query=query,
             lang=language,
             category=category,
-            lead=actor.role == "supervisor" and not customer_safe,
+            safe=customer_safe,
+            lead=actor is not None and actor.role == "supervisor" and not customer_safe,
         ),
     ).mappings()
-    return [dict(row) for row in rows]
+    hits = [dict(row) for row in rows]
+    if not customer_safe:
+        for hit in hits:
+            hit.pop("partial")
+    return hits
+
+
+# PostgreSQL may discard key interrogatives, negations and short country codes.
+# Require preserved intent and avoid quoting conditions out of context.
+restricted = re.compile(
+    r"\b(?:only|unless|except\w*|if|eligible|international|domestic|abroad|internal|confidential|"
+    r"solo|soltanto|esclus\w*|salvo|tranne|se|riservat\w*|intern[oaie]|estero|nazional\w*|"
+    r"internazional\w*|business|premium|wholesale|ingrosso|staff)\b"
+)
+questions = (
+    (
+        r"\b(?:when|how long|quando|quanto tempo)\b",
+        r"\b(?:day\w*|hour\w*|time\w*|giorn\w*|or[ae]|temp[io])\b",
+    ),
+    (
+        r"\b(?:how much|quanto costa\w*|quanto cost\w*)\b",
+        r"\b(?:cost\w*|price\w*|fees?|prezz\w*|spes[ae]|free|gratis|gratuit\w*)\b|[€$£]",
+    ),
+    (r"\b(?:where|dove)\b", r"\b(?:at|on|under|in|al|alla|presso|sul|nella|nel)\b"),
+)
+
+
+def applicable(query: str, hit: Record, category: Category) -> bool:
+    # A paragraph may omit a condition in the preceding or following paragraph.
+    if hit["partial"] or topic(hit["body"]) != category:
+        return False
+    source = hit["title"] + " " + hit["body"]
+    if unsafe_reply(source) or untrusted.search(source):
+        return False
+    body, request = normalize(hit["body"]), normalize(query)
+    if restricted.search(normalize(source)):
+        return False
+    if re.search(r"\b(?:not|never|no|without|non|mai|senza)\b|n['’]t\b", request):
+        return False
+    # Stemming and stop-word removal can lose customer-specific qualifiers.
+    for token in re.findall(r"\b(?:[A-Z]{2,3}|\d+)\b", query):
+        if not re.search(r"\b" + token.casefold() + r"\b", body):
+            return False
+    return all(not re.search(ask, request) or re.search(answer, body) for ask, answer in questions)
 
 
 @router.get("/search")

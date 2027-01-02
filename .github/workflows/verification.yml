@@ -22,6 +22,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check published S1 and S4 aggregates offline
+        run: python3 -I -B docs/check_results.py --s4
       - name: Verify the disposable Compose environment
         run: sh infra/check.sh
 

@@ -112,9 +112,20 @@ def create(db: Connection, data: Credentials, role: Role, actor: int | None) -> 
     return account
 
 
-@router.post("/auth/setup", status_code=201)
-def setup(data: Setup, request: Request, db: DB) -> Account:
+# Throttle in its own committed transaction before claiming the request connection.
+# Failed credentials must consume their quota even when the request rolls back.
+def guarded_setup(data: Setup, request: Request) -> Setup:
     throttle(request, data)
+    return data
+
+
+def guarded_login(data: Credentials, request: Request) -> Credentials:
+    throttle(request, data)
+    return data
+
+
+@router.post("/auth/setup", status_code=201)
+def setup(data: Annotated[Setup, Depends(guarded_setup)], db: DB) -> Account:
     lock_setup(db)
     if not db.scalar(
         text("""
@@ -129,9 +140,11 @@ def setup(data: Setup, request: Request, db: DB) -> Account:
 
 @router.post("/auth/login", response_model=None)
 def login(
-    data: Credentials, request: Request, response: Response, db: DB
+    data: Annotated[Credentials, Depends(guarded_login)],
+    request: Request,
+    response: Response,
+    db: DB,
 ) -> Account | JSONResponse:
-    throttle(request, data)
     row = (
         db.execute(
             text("""

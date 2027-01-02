@@ -7,11 +7,12 @@ from hashlib import sha256
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
 from support.auth import DB, Actor
 from support.db import audit
+from support.screening import after_follow_up, can_progress
 
 router = APIRouter(prefix="/tickets")
 State = Literal["NEW", "OPEN", "WAITING_CUSTOMER", "WAITING_INTERNAL", "RESOLVED", "CLOSED"]
@@ -43,6 +44,14 @@ transitions: dict[str, set[str]] = {
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def valid_text(cls, value: Any) -> Any:
+        # PostgreSQL text and UTF-8 cannot represent these JSON inputs.
+        if isinstance(value, str) and ("\x00" in value or re.search(r"[\ud800-\udfff]", value)):
+            raise ValueError("Invalid text character")
+        return value
 
 
 class NewTicket(Input):
@@ -161,7 +170,7 @@ def revise(db: Connection, item: Record) -> Record:
         db.execute(
             text("""
         UPDATE tickets SET version=version+1,updated_at=clock_timestamp(),status=:status,
-        priority=:priority,category=:category,assignee=:assignee
+        priority=:priority,category=:category,assignee=:assignee,triage_state=:triage_state
         WHERE id=:id AND version=:version RETURNING *
     """),
             item,
@@ -172,6 +181,13 @@ def revise(db: Connection, item: Record) -> Record:
     if not row:
         raise HTTPException(409, "Ticket changed")
     return dict(row)
+
+
+def reopen_for_message(db: Connection, previous: Record) -> Record:
+    return revise(
+        db,
+        {**previous, "status": "OPEN", "triage_state": after_follow_up(previous["triage_state"])},
+    )
 
 
 @router.post("", status_code=201)
@@ -194,7 +210,7 @@ def inbox(
     q: Annotated[str, Query(max_length=100)] = "",
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 25,
-    sort: Literal["recent", "oldest"] = "recent",
+    sort: Literal["recent", "oldest", "action"] = "recent",
 ) -> Record:
     require_staff(actor)
     filters = ["(:team OR t.assignee=:uid)"]
@@ -215,14 +231,20 @@ def inbox(
             (SELECT FROM messages m WHERE m.ticket_id=t.id AND m.kind='customer'
             AND strpos(lower(m.body), lower(:query))>0))""")
         params["query"] = q.strip()
-    order = "DESC" if sort == "recent" else "ASC"
+    # Both the page boundary and the JSON array must use the same total order.
+    order = "updated_at ASC,id ASC" if sort == "oldest" else "updated_at DESC,id DESC"
+    if sort == "action":
+        order = (
+            "CASE WHEN status IN ('CLOSED','RESOLVED') THEN 3 "
+            "WHEN priority='urgent' THEN 0 WHEN priority='high' THEN 1 ELSE 2 END, " + order
+        )
     rows = (
         db.execute(
             text(f"""
         WITH visible AS (SELECT t.* FROM tickets t WHERE {" AND ".join(filters)}),
-        page AS (SELECT * FROM visible ORDER BY updated_at {order},id {order} LIMIT :limit OFFSET :offset)
+        page AS (SELECT * FROM visible ORDER BY {order} LIMIT :limit OFFSET :offset)
         SELECT count(*) AS total, count(*) FILTER (WHERE status NOT IN ('CLOSED','RESOLVED')) AS backlog,
-               (SELECT coalesce(json_agg(page ORDER BY updated_at {order},id {order}),'[]') FROM page) AS items
+               (SELECT coalesce(json_agg(page ORDER BY {order}),'[]') FROM page) AS items
         FROM visible
     """),
             params,
@@ -260,11 +282,21 @@ def edit(tid: int, data: Edit, actor: Actor, db: DB) -> Record:
             dict(uid=data.assignee),
         ):
             raise HTTPException(422, "Invalid operator")
+    # Check the prospective restriction before a combined category and status edit.
+    if data.category and data.category != item["category"]:
+        if "privacy" in (item["category"], data.category):
+            if item["status"] == "RESOLVED" and data.status != "OPEN":
+                raise HTTPException(409, "Reopen the ticket before changing its privacy scope")
+            item["triage_state"] = "referred"
     if data.status is not None:
         if data.status == "CLOSED":
             require_staff(actor, supervisor=True)
         if data.status not in transitions[item["status"]]:
             raise HTTPException(409, "Invalid transition")
+        if data.status != "OPEN" and not can_progress(
+            item["triage_state"], supervisor=actor.role == "supervisor"
+        ):
+            raise HTTPException(409, "Complete human triage before changing this status")
     changes = data.model_dump(exclude_unset=True, exclude={"version"})
     if all(item[k] == v for k, v in changes.items()):
         raise HTTPException(409, "No changes")
@@ -432,7 +464,7 @@ def import_email(
             .first()
         )
     if previous and previous["status"] != "CLOSED":
-        item = revise(db, {**previous, "status": "OPEN"})
+        item = reopen_for_message(db, dict(previous))
     else:
         item = insert_ticket(db, actor, data, previous["id"] if previous else None)
     message(db, item["id"], data.body, external=external, parent=parent, fingerprint=fingerprint)

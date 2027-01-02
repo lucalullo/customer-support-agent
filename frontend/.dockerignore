@@ -6,3 +6,6 @@
 !src/
 !playwright.config.ts
 !tests/
+!demo/
+!demo/type.css
+!demo/fonts/

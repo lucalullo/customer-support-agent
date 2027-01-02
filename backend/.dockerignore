@@ -1,6 +1,8 @@
 *
 !pyproject.toml
 !uv.lock
+!encoder.py
+!e5-cpu.lock
 !src/
 !migrations/
 !tests/

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.0
+
+- Isolated the default Compose project as `support-demo-v2` to keep version 1 volumes separate.
+- Updated the bilingual ticket workspace and offline walkthrough in Focus.
+- Added optional local multilingual analysis and separate risk assessment.
+- Adapted ISAR V5 verification, retained restrictions and bounded recovery
+  to source selection, drafts, human triage, approval and dispatch.
+- Added [S1](docs/evaluation.md#reserved-evaluation-of-release-100) for the frozen
+  1.0.0 release and [S4](docs/routing.md#s4-first-routing-decision) for the
+  same-ticket comparison of 1.0.0 and the 2.0.0 candidate with local E5.
+- After S4, added standalone human triage and supervisor referrals without a
+  draft. A new customer message requires a fresh check. Migration
+  `007_triage` preserves prior restrictions. Policy revision 6 requires
+  fresh analysis for older drafts. Back up existing data before migration.
+  Verified migration from 006 to 007, synthetic database restore and the
+  review workflow in all three browser engines. See [checks](docs/lifecycle.md).
+
 ## 1.0.0
 
 - Rebuilt the course project as a bilingual, single-organization local workspace

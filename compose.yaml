@@ -1,4 +1,4 @@
-name: support-demo
+name: support-demo-v2
 services:
   db:
     image: postgres:18-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
@@ -16,7 +16,8 @@ services:
             head -c 36 /dev/urandom | base64 > /run/private/$$key
           fi
         done
-        chown postgres /run/private/app
+        chown postgres /run/private/admin /run/private/app
+        chmod 400 /run/private/admin /run/private/app
         install -m 400 -o 10001 /run/private/app /run/client/password
         umask 022
         exec docker-entrypoint.sh postgres

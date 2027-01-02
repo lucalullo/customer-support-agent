@@ -1,0 +1,29 @@
+services:
+  api:
+    build:
+      context: ./backend
+      target: semantic
+      additional_contexts:
+        wheels: ${CSA_E5_WHEELS:?Select the isolated wheel directory}
+    volumes:
+      - type: bind
+        source: ${CSA_E5_DIR:?Select the verified encoder directory}
+        target: /opt/model
+        read_only: true
+        bind:
+          create_host_path: false
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        /opt/e5/bin/python -I -B /app/encoder.py /opt/model --check
+        exec uvicorn support.main:app --host 0.0.0.0 --port 8000 --no-access-log --no-proxy-headers
+    healthcheck:
+      start_period: 60s
+    environment:
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      TOKENIZERS_PARALLELISM: "false"
+      CSA_E5_DIR: /opt/model
+      CSA_E5_PYTHON: /opt/e5/bin/python

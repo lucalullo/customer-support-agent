@@ -30,6 +30,14 @@ def supervisor(admin: TestClient) -> TestClient:
     return staff(admin, "lead", "supervisor")
 
 
+def check_case(actor: TestClient, url: str, version: int) -> None:
+    data = {"version": version, "run_id": 0, "previous": 0, "screening": "checked"}
+    response = actor.post(url + "/triage", json=data)
+    assert response.status_code == 200
+    assert response.json()["triage_state"] == "checked"
+    assert response.json()["version"] == version + 1
+
+
 def test_isolation(admin: TestClient, supervisor: TestClient) -> None:
     alice = staff(admin, "alice", "operator")
     bob = staff(admin, "bob", "operator")
@@ -58,17 +66,20 @@ def test_lifecycle(supervisor: TestClient) -> None:
         supervisor.post(url + "/notes", json={"version": 1, "body": "internal only"}).status_code
         == 201
     )
+    assert supervisor.patch(url, json={"version": 2, "status": "OPEN"}).status_code == 200
+    check_case(supervisor, url, 3)
     for v, state in enumerate(
-        ["OPEN", "WAITING_INTERNAL", "OPEN", "WAITING_CUSTOMER", "RESOLVED", "CLOSED"], 2
+        ["WAITING_INTERNAL", "OPEN", "WAITING_CUSTOMER", "RESOLVED", "CLOSED"], 4
     ):
         result = supervisor.patch(url, json={"version": v, "status": state})
         assert result.status_code == 200
     detail = supervisor.get(url).json()
     assert detail["notes"][0]["body"] == "internal only"
     assert [entry["body"] for entry in detail["conversation"]] == [sample["body"]]
-    assert [event["version"] for event in detail["history"]] == list(range(1, 9))
+    assert [event["version"] for event in detail["history"]] == list(range(1, 10))
+    assert detail["history"][3]["action"] == "triage.checked"
     assert supervisor.get(path).json()["backlog"] == 0
-    assert supervisor.post(url + "/notes", json={"version": 8, "body": "late"}).status_code == 409
+    assert supervisor.post(url + "/notes", json={"version": 9, "body": "late"}).status_code == 409
 
 
 def test_racing_notes(supervisor: TestClient) -> None:
@@ -139,11 +150,15 @@ def test_threading(supervisor: TestClient) -> None:
     url = f"{path}/{uid}"
     assert mail(supervisor, "two", "one", "other").json()["id"] != uid
     assert mail(supervisor, "three", "one", verified=False).json()["id"] != uid
-    for version, state in enumerate(["OPEN", "RESOLVED"], 1):
-        assert supervisor.patch(url, json={"version": version, "status": state}).status_code == 200
+    assert supervisor.patch(url, json={"version": 1, "status": "OPEN"}).status_code == 200
+    check_case(supervisor, url, 2)
+    assert supervisor.patch(url, json={"version": 3, "status": "RESOLVED"}).status_code == 200
     assert mail(supervisor, "four", "one").json()["id"] == uid
     assert supervisor.get(url).json()["status"] == "OPEN"
-    for version, state in enumerate(["RESOLVED", "CLOSED"], 4):
+    assert supervisor.get(url).json()["triage_state"] == "pending"
+    assert supervisor.patch(url, json={"version": 5, "status": "RESOLVED"}).status_code == 409
+    check_case(supervisor, url, 5)
+    for version, state in enumerate(["RESOLVED", "CLOSED"], 6):
         assert supervisor.patch(url, json={"version": version, "status": state}).status_code == 200
     follow = mail(supervisor, "five", "four").json()["id"]
     assert follow != uid and supervisor.get(f"{path}/{follow}").json()["follow_up_of"] == uid

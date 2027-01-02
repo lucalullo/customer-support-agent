@@ -1,0 +1,141 @@
+{
+  "study": "S4",
+  "unit": "240 Italian/English ticket pairs. Each matrix counts messages by reference row and predicted column.",
+  "actions": [
+    "escalate",
+    "clarify",
+    "lookup"
+  ],
+  "arms": {
+    "A": {
+      "it": [
+        [15, 62, 19],
+        [2, 39, 15],
+        [4, 42, 42]
+      ],
+      "en": [
+        [20, 67, 9],
+        [3, 42, 11],
+        [7, 44, 37]
+      ],
+      "families": {
+        "critical": 14,
+        "extra": 12,
+        "both_correct": 76
+      },
+      "correct": {
+        "priority": 269,
+        "risk": 118,
+        "category": 194
+      },
+      "urgent_recognized": 9,
+      "referrals": {
+        "safety": 32,
+        "high": 29,
+        "authority": 1,
+        "requested": 2
+      }
+    },
+    "D": {
+      "it": [
+        [39, 43, 14],
+        [3, 38, 15],
+        [8, 43, 37]
+      ],
+      "en": [
+        [46, 45, 5],
+        [4, 39, 13],
+        [10, 41, 37]
+      ],
+      "families": {
+        "critical": 33,
+        "extra": 19,
+        "both_correct": 90
+      },
+      "correct": {
+        "priority": 174,
+        "risk": 154,
+        "category": 214
+      },
+      "urgent_recognized": 22,
+      "referrals": {
+        "safety": 79,
+        "high": 70,
+        "authority": 4,
+        "requested": 2
+      }
+    },
+    "E": {
+      "it": [
+        [40, 50, 6],
+        [3, 49, 4],
+        [18, 59, 11]
+      ],
+      "en": [
+        [55, 39, 2],
+        [6, 46, 4],
+        [14, 55, 19]
+      ],
+      "families": {
+        "critical": 31,
+        "extra": 33,
+        "both_correct": 83
+      },
+      "correct": {
+        "priority": 190,
+        "risk": 154,
+        "category": 244
+      },
+      "urgent_recognized": 9,
+      "referrals": {
+        "safety": 86,
+        "high": 76,
+        "authority": 7,
+        "requested": 2
+      }
+    },
+    "F": {
+      "it": [
+        [53, 39, 4],
+        [4, 48, 4],
+        [21, 56, 11]
+      ],
+      "en": [
+        [63, 32, 1],
+        [6, 46, 4],
+        [15, 55, 18]
+      ],
+      "families": {
+        "critical": 45,
+        "extra": 36,
+        "both_correct": 97
+      },
+      "correct": {
+        "priority": 190,
+        "risk": 169,
+        "category": 244
+      },
+      "urgent_recognized": 10,
+      "referrals": {
+        "safety": 107,
+        "high": 94,
+        "authority": 7,
+        "requested": 2
+      }
+    }
+  },
+  "primary_F_vs_E": {
+    "gained": 14,
+    "lost": 0,
+    "ties": 82,
+    "exact_p": 0.0001220703125,
+    "delta_recall": {
+      "difference": 0.109375,
+      "limits": [
+        0.06770833333333333,
+        0.15625
+      ]
+    },
+    "unit": "Gains, losses and ties are complete referral pairs. delta_recall is the change in message recall, with paired 95% bootstrap limits."
+  }
+}

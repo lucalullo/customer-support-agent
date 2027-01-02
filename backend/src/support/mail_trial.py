@@ -17,8 +17,8 @@ from support.tickets import (
     history,
     insert_ticket,
     message,
+    reopen_for_message,
     require_staff,
-    revise,
     ticket,
 )
 
@@ -125,7 +125,7 @@ def intake(
     if parent and (parent["customer"] != selected.sender or parent["language"] != language):
         raise Unavailable("thread_conflict")
     if parent and parent["status"] != "CLOSED":
-        item = revise(db, {**parent, "status": "OPEN"})
+        item = reopen_for_message(db, dict(parent))
     else:
         item = insert_ticket(db, actor, case, parent["id"] if parent else None)
         db.execute(

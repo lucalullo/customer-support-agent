@@ -251,3 +251,14 @@ backend/coverage.xml
 /Inventario*.md
 /SHA256SUMS*.txt
 /customer-support-agent-*.zip
+
+# Never stage the private evidence archives or either extracted study
+CSA-Benchmark-Privati*/
+CSA-Benchmark-Privati*.zip
+Evidenze-CSA*/
+Evidenze-CSA*.zip
+02-Originali*/
+02-Originali*.zip
+01-v1.0.0-80/
+02-confronto-v2.0.0-480/
+Customer-Support-Agent-*.zip

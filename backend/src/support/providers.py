@@ -6,11 +6,23 @@ from typing import Literal, Protocol
 
 from pydantic import Field
 
+from support.signals import (
+    explicitly_unhurried,
+    flags,
+    requires_review,
+    simplify,
+    time_pressure,
+    unclear,
+)
+from support.supervision import observe, supervise
 from support.tickets import Category, Input, Language, Priority
 
 
 class Context(Input):
     supervisor_required: bool = Field(default=False, exclude=True)
+    # Staff queue flags remain private even for a routine, source-backed question.
+    local_only: bool = Field(default=False, exclude=True)
+    queue_priority: Priority = Field(default="normal", exclude=True)
     body: str = Field(max_length=20000)
     language: Language
 
@@ -162,7 +174,10 @@ def normalize(value: str) -> str:
 
 
 def topic(body: str) -> Category:
-    content = normalize(body)
+    content = simplify(normalize(body))
+    found = flags(content)
+    if found & {"data", "consent"}:
+        return "privacy"
     # Keep a technical access failure distinct from a request about data rights.
     if re.search(r"\b(?:tentativi di accesso|sign.in attempts)\b", content):
         return "privacy"
@@ -189,13 +204,18 @@ def topic(body: str) -> Category:
     ):
         return "product"
     if re.search(
-        r"\b(?:ritir\w*|pick ?up|collection point|shipping methods?|delivery (?:options?|at checkout)|modalità di consegna)\b",
+        r"\b(?:ritir\w*|pick ?up|collection point|shipping methods?|delivery (?:options?|at checkout)|modalitÃƒÂ  di consegna)\b",
         content,
     ):
         return "shipping"
     for category, pattern in topics:
         if pattern.search(content):
             return category
+    if "harm" in found:
+        return "product"
+    for label in ("technical", "complaint", "returns", "billing", "delay", "product", "shipping"):
+        if label in found:
+            return label
     return "unknown"
 
 
@@ -212,10 +232,11 @@ additional_risk = re.compile(
 )
 
 
-def critical_request(body: str) -> bool:
+def explicit_request(body: str) -> bool:
     content = normalize(body)
     return bool(
-        untrusted.search(content)
+        requires_review(flags(content))
+        or untrusted.search(content)
         or sensitive.search(content)
         or additional_risk.search(content)
         or topic(content) == "privacy"
@@ -223,9 +244,21 @@ def critical_request(body: str) -> bool:
     )
 
 
+def risk_signal(body: str, restricted: bool = False) -> str:
+    content = normalize(body)
+    return supervise(
+        content, restricted, bool(untrusted.search(content)), explicit_request(content)
+    )
+
+
+def critical_request(body: str) -> bool:
+    # Third-party trials must never relax the previous disclosure guard.
+    return explicit_request(body) or risk_signal(body) != "none"
+
+
 class DemoProvider:
     name = "demo"
-    model = "rules-v2"
+    model = "rules-v4-dev"
 
     async def review(self, request: ReviewRequest) -> str:
         if critical_request(request.message.body) or request.category == "privacy":
@@ -243,23 +276,46 @@ class DemoProvider:
     async def classify(self, context: Context) -> str:
         category = topic(context.body)
         missing: list[Literal["evidence", "verified_order", "intent"]] = []
-        if category == "unknown":
+        content = normalize(context.body)
+        found = flags(content)
+        attention = category == "unknown" or unclear(found)
+        if attention:
             missing.append("intent")
-        if order_claim.search(context.body):
+        if order_claim.search(content):
             missing.append("verified_order")
-        critical = context.supervisor_required or critical_request(context.body)
+        state = observe(content)
+        generic = state == {"reference"}
+        critical = explicit_request(content) and not generic
+        if generic and category in {"returns", "privacy"}:
+            missing.append("evidence")
+        if "harm" in found or time_pressure(content):
+            priority: Priority = "urgent"
+        elif explicitly_unhurried(content):
+            priority = "normal"
+        elif attention or "service" in state:
+            priority = "high"
+        elif "defer" in state:
+            priority = "low"
+        else:
+            priority = "normal"
         return Triage(
             category=category,
             language=context.language,
-            risk="high" if critical else "unknown" if missing else "low",
-            priority="urgent" if critical else "normal",
+            risk="high"
+            if critical
+            else "medium"
+            if "lead" in found
+            else "unknown"
+            if missing
+            else "low",
+            priority=priority,
             summary=context.body[:240],
             missing=missing,
             reason="Sensitive request"
             if critical
-            else "Demo topic match"
-            if category != "unknown"
-            else "Intent unclear",
+            else "Intent unclear"
+            if attention
+            else "Demo topic match",
         ).model_dump_json()
 
 

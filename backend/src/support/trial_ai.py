@@ -139,7 +139,7 @@ def gate(config: Trial, context: Context, local: Record) -> Record | None:
     ):
         return {"outcome": "manual", "reason": "unapproved_input"}
     # Recompute at the disclosure boundary even when a caller supplies a stale route.
-    if context.supervisor_required or critical_request(context.body):
+    if context.local_only or context.supervisor_required or critical_request(context.body):
         return {"outcome": "escalate", "reason": "sensitive_request"}
     if local["outcome"] == "proposed" and (
         len(local["evidence"]["body"]) > 1200

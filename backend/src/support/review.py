@@ -8,11 +8,13 @@ from sqlalchemy import Connection, text
 
 from support.auth import DB, Account, Actor
 from support.db import audit
-from support.providers import unsafe_reply
-from support.tickets import Input, Record, ticket
+from support.knowledge import applicable, retrieve
+from support.providers import critical_request, unsafe_reply
+from support.screening import Screening, after_screening, restricted
+from support.tickets import Input, Record, history, require_staff, revise, ticket
 
 router = APIRouter(prefix="/tickets")
-policy_revision = 2
+policy_revision = 6
 clarifications = {
     "it": "Per individuare la procedura corretta, puoi precisare il problema senza includere dati sensibili?",
     "en": "Could you describe the issue in more detail without sharing sensitive information?",
@@ -23,10 +25,15 @@ acknowledgments = {
 }
 
 
-class Compose(Input):
-    run_id: int = Field(gt=0)
+class TriageDecision(Input):
+    screening: Screening
     version: int = Field(gt=0)
     previous: int = Field(ge=0)
+    run_id: int = Field(ge=0)
+
+
+class Compose(TriageDecision):
+    run_id: int = Field(gt=0)
     body: str = Field(min_length=1, max_length=4000)
 
 
@@ -43,22 +50,80 @@ def latest(db: Connection, tid: int) -> int:
     )
 
 
-def valid_source(db: Connection, result: Record) -> bool:
+@router.post("/{tid}/triage")
+def triage(tid: int, data: TriageDecision, actor: Actor, db: DB) -> Record:
+    """Record a decision without needing a source, a model run or a reply."""
+    item = ticket(db, actor, tid, data.version)
+    last_run = db.scalar(text("SELECT max(id) FROM ai_runs WHERE ticket_id=:t"), {"t": tid})
+    if (
+        item["status"] == "CLOSED"
+        or (last_run or 0) != data.run_id
+        or latest(db, tid) != data.previous
+    ):
+        raise HTTPException(409, "Triage context has changed")
+    state = item["triage_state"]
+    if state in restricted and data.screening == "checked":
+        require_staff(actor, supervisor=True)
+    # Manual work is possible before analysis or after the run budget is exhausted.
+    # Retain the same deterministic guard even in that path.
+    if state not in restricted and data.screening == "checked":
+        bodies = (
+            db.execute(
+                text("""
+                SELECT body FROM messages WHERE ticket_id=:t AND kind='customer'
+                ORDER BY id DESC LIMIT 9
+            """),
+                {"t": tid},
+            )
+            .scalars()
+            .all()
+        )
+        if (
+            item["category"] == "privacy"
+            or item["risk"] in {"high", "medium"}
+            or critical_request(item["subject"])
+            or len(bodies) >= 9
+            or any(critical_request(body) for body in bodies)
+        ):
+            state = "referred"
+    target = after_screening(state, data.screening, supervisor=actor.role == "supervisor")
+    if target == item["triage_state"]:
+        raise HTTPException(409, "Triage already recorded")
+    item["triage_state"] = target
+    if item["status"] == "NEW" or (item["status"] == "RESOLVED" and target == "referred"):
+        item["status"] = "OPEN"
+    updated = revise(db, item)
+    history(db, actor, updated, "triage." + target)
+    return updated
+
+
+def valid_source(db: Connection, item: Record, result: Record) -> bool:
+    # Re-evaluate uniqueness, expiry, scope and applicability against the original
+    # customer question even if the cited article itself has not changed.
     ref = result.get("evidence")
     if not ref:
         return False
-    return bool(
-        db.scalar(
+    bodies = (
+        db.execute(
             text("""
-        SELECT d.id FROM documents d JOIN document_versions v
-          ON v.document_id=d.id AND d.current_revision=v.revision
-        JOIN document_chunks c ON c.document_id=d.id AND c.revision=v.revision
-        WHERE d.id=:id AND d.current_revision=:revision AND d.state='active' AND d.scope='team'
-          AND (v.valid_until IS NULL OR v.valid_until>clock_timestamp())
-          AND c.position=:position AND c.body=:body FOR SHARE OF d
-    """),
-            ref,
+            SELECT body FROM messages WHERE ticket_id=:tid AND kind='customer'
+            ORDER BY id DESC LIMIT 2
+        """),
+            dict(tid=item["id"]),
         )
+        .scalars()
+        .all()
+    )
+    if len(bodies) != 1:
+        return False
+    category = result["triage"]["category"]
+    hits = retrieve(db, None, bodies[0], item["language"], category, customer_safe=True)
+    return (
+        len(hits) == 1
+        and all(
+            hits[0][field] == ref.get(field) for field in ("id", "revision", "position", "body")
+        )
+        and applicable(bodies[0], hits[0], category)
     )
 
 
@@ -68,7 +133,7 @@ def verdict(db: Connection, item: Record, result: Record, body: str) -> tuple[st
         return "escalated", "manual_template"
     if unsafe_reply(body):
         return "blocked", "unsafe_claim"
-    if result.get("outcome") != "proposed" or not valid_source(db, result):
+    if result.get("outcome") != "proposed" or not valid_source(db, item, result):
         return "blocked", "missing_evidence"
     # Preserve the cited paragraph verbatim. Free edits remain available for correction.
     allowed = {result["draft"], result["evidence"]["body"]}
@@ -79,9 +144,13 @@ def verdict(db: Connection, item: Record, result: Record, body: str) -> tuple[st
         or result["triage"]["risk"] != "low"
         or item["category"] != result["triage"]["category"]
         or item["category"] in {"privacy", "billing", "complaint", "unknown"}
-        or item["priority"] in {"high", "urgent"}
     ):
         return "escalated", "supervisor_required"
+    if item["triage_state"] in restricted or db.scalar(
+        text("SELECT EXISTS(SELECT FROM drafts WHERE ticket_id=:t AND reason='human_referral')"),
+        {"t": item["id"]},
+    ):
+        return "escalated", "human_referral"
     return "ordinary", "source_verified"
 
 
@@ -109,9 +178,24 @@ def current_run(db: Connection, item: Record) -> Record:
 def compose(tid: int, data: Compose, actor: Actor, db: DB) -> Record:
     item = ticket(db, actor, tid, data.version)
     run = current_run(db, item)
-    if run["id"] != data.run_id or latest(db, tid) != data.previous or item["status"] == "CLOSED":
+    if (
+        run["id"] != data.run_id
+        or latest(db, tid) != data.previous
+        or item["status"] in {"CLOSED", "RESOLVED"}
+    ):
         raise HTTPException(409, "Draft context has changed")
     kind, reason = verdict(db, item, run["result"], data.body)
+    if data.screening == "refer" and kind != "blocked":
+        kind, reason = "escalated", "human_referral"
+    # A referral must survive even a blocked edit. A draft cannot clear a prior restriction.
+    state = after_screening(
+        item["triage_state"], data.screening, supervisor=actor.role == "supervisor"
+    )
+    db.execute(
+        text("UPDATE tickets SET triage_state=:state WHERE id=:tid"),
+        dict(state=state, tid=tid),
+    )
+    audit(db, actor.id, "screen." + data.screening, f"ticket/{tid}/run/{data.run_id}", state)
     row = (
         db.execute(
             text("""
@@ -146,7 +230,7 @@ def drafts(tid: int, actor: Actor, db: DB) -> Record:
     runs = (
         db.execute(
             text("""
-        SELECT id,ticket_version,provider,model,result,created_at,elapsed_ms FROM ai_runs
+        SELECT id,ticket_version,policy_version,provider,model,result,created_at,elapsed_ms FROM ai_runs
         WHERE ticket_id=:tid ORDER BY id DESC LIMIT 1
     """),
             dict(tid=tid),
@@ -165,6 +249,7 @@ def drafts(tid: int, actor: Actor, db: DB) -> Record:
     lang = item["language"]
     return {
         "run": dict(runs) if runs else None,
+        "policy": policy_revision,
         "versions": [dict(v) for v in versions],
         "alternatives": [clarifications[lang], acknowledgments[lang]],
     }
@@ -189,6 +274,7 @@ def check(
         raise HTTPException(403, "Supervisor required")
     if (
         item["status"] in {"CLOSED", "RESOLVED"}
+        or item["triage_state"] == "pending"
         or item["version"] != draft["ticket_version"]
         or latest(db, item["id"]) != draft["revision"]
         or item["customer"] != draft["recipient"]
@@ -200,6 +286,8 @@ def check(
         raise HTTPException(409, "Newer analysis available")
     if approving:
         status, _ = verdict(db, item, run["result"], draft["content"])
+        if status == "ordinary" and draft["reason"] == "human_referral":
+            status = "escalated"
         if status == "blocked" or status != draft["disposition"]:
             raise HTTPException(409, "Correct the draft and submit a new revision")
     return dict(draft)

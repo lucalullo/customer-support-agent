@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1152" viewBox="0 0 2048 1152">
   <title>Customer Support Agent - project overview</title>
-  <desc>A bilingual ticket workspace with source-bound replies, human approval and an offline demo. 183 backend tests passed with 91 percent combined coverage. Independent scoring and live service checks are pending.</desc>
+  <desc>Customer Support Agent 2.0.0. In S4 the original router identified 35 of 192 required referrals. The 2.0.0 candidate with E5 and checks adapted from ISAR V5 identified 116. Staff review every ticket and approve the exact reply before simulated delivery.</desc>
   <defs>
     <style>
       text {font-family: "Liberation Sans", "DejaVu Sans", sans-serif; fill:#192532}
@@ -27,11 +27,11 @@
   <line x1="60" y1="81" x2="1988" y2="81" stroke="#d3d9e1" stroke-width="2"/>
   <text x="60" y="121" font-size="20" class="blue bold">APPLIED AI / HUMAN-IN-THE-LOOP WORKFLOWS</text>
   <text x="60" y="195" font-size="62" class="bold">Customer Support Agent</text>
-  <text x="60" y="244" font-size="29" class="muted">A bilingual ticket workspace with source-backed drafts and human approval.</text>
+  <text x="60" y="244" font-size="29" class="muted">A bilingual support workspace for source-backed drafts and human review.</text>
 
   <rect x="60" y="303" width="1245" height="587" rx="8" fill="#ffffff" stroke="#d2dbe3" stroke-width="2"/>
-  <text x="92" y="356" font-size="32" class="bold">From incoming request to simulated reply</text>
-  <text x="92" y="390" font-size="23" class="muted">Local rules and lexical retrieval, with review before delivery.</text>
+  <text x="92" y="356" font-size="32" class="bold">From incoming ticket to simulated reply</text>
+  <text x="92" y="390" font-size="23" class="muted">Checks adapted from ISAR V5 help staff review the request, evidence and reply.</text>
   <line x1="92" y1="410" x2="1273" y2="410" stroke="#d3d9e1" stroke-width="2"/>
 
   <rect x="391" y="430" width="583" height="70" rx="8" fill="#eaf0fa" stroke="#24558b" stroke-width="2"/>
@@ -40,62 +40,62 @@
   <path d="M683 501V522" class="arrow" marker-end="url(#arrow)"/>
 
   <rect x="391" y="524" width="583" height="72" rx="8" fill="#eaf0fa" stroke="#24558b" stroke-width="2"/>
-  <text x="683" y="551" text-anchor="middle" class="node-title blue">Local triage &amp; knowledge retrieval</text>
-  <text x="683" y="580" text-anchor="middle" class="node-sub">Category, risk and active team source</text>
+  <text x="683" y="551" text-anchor="middle" class="node-title blue">Local routing and risk assessment</text>
+  <text x="683" y="580" text-anchor="middle" class="node-sub">Rules or E5 assistance · separate risk and priority</text>
   <path d="M683 597V609H370V621" class="arrow" marker-end="url(#arrow)"/>
   <path d="M683 609H994V621" class="arrow" marker-end="url(#arrow)"/>
 
   <rect x="92" y="623" width="558" height="77" rx="8" fill="#e3f3ef" stroke="#19786e" stroke-width="2"/>
-  <text x="371" y="652" text-anchor="middle" class="node-title teal">Evidence available</text>
-  <text x="371" y="680" text-anchor="middle" class="node-sub">Cited excerpt for an assisted draft</text>
+  <text x="371" y="652" text-anchor="middle" class="node-title teal">One applicable source</text>
+  <text x="371" y="680" text-anchor="middle" class="node-sub">Draft with a cited, versioned excerpt</text>
   <rect x="713" y="623" width="559" height="77" rx="8" fill="#f3f5f7" stroke="#8895a4" stroke-width="2"/>
-  <text x="993" y="652" text-anchor="middle" class="node-title">Uncertain or sensitive request</text>
-  <text x="993" y="680" text-anchor="middle" class="node-sub">Abstain or route to a supervisor</text>
+  <text x="993" y="652" text-anchor="middle" class="node-title">Missing facts or restricted action</text>
+  <text x="993" y="680" text-anchor="middle" class="node-sub">Ask for details or involve a supervisor</text>
   <path d="M371 701V713H683V724" class="arrow" marker-end="url(#arrow)"/>
   <path d="M993 701V713H683" class="arrow"/>
 
   <rect x="391" y="726" width="583" height="69" rx="8" fill="#eaf0fa" stroke="#24558b" stroke-width="2"/>
-  <text x="683" y="752" text-anchor="middle" class="node-title blue">Human review · approve or stop</text>
-  <text x="683" y="779" text-anchor="middle" class="node-sub">Exact draft revision, recipient and evidence</text>
+  <text x="683" y="752" text-anchor="middle" class="node-title blue">Human triage and approval</text>
+  <text x="683" y="779" text-anchor="middle" class="node-sub">Check the exact revision, recipient and evidence</text>
   <path d="M683 796V817" class="arrow" marker-end="url(#arrow)"/>
   <rect x="391" y="819" width="583" height="52" rx="8" fill="#e3f3ef" stroke="#19786e" stroke-width="2"/>
-  <text x="683" y="852" text-anchor="middle" font-size="24" class="teal bold">Approved only: recheck → simulated receipt</text>
+  <text x="683" y="852" text-anchor="middle" font-size="24" class="teal bold">Recheck authorization before simulated delivery</text>
 
   <rect x="1335" y="303" width="653" height="767" rx="8" fill="#f0f5f9" stroke="#d2dbe3" stroke-width="2"/>
-  <text x="1360" y="350" font-size="23" class="blue bold">TECHNICAL VERIFICATION</text>
-  <text x="1360" y="416" font-size="54" class="blue bold">183/183</text>
-  <text x="1962" y="416" text-anchor="end" font-size="54" class="teal bold">91%</text>
-  <text x="1360" y="446" font-size="21" class="muted">Backend tests passed</text>
-  <text x="1962" y="446" text-anchor="end" font-size="21" class="muted">Combined coverage</text>
-  <text x="1360" y="480" font-size="20" class="muted">Tested locally with PostgreSQL 18</text>
+  <text x="1360" y="350" font-size="23" class="blue bold">S4 · REQUIRED REFERRALS FOUND</text>
+  <text x="1360" y="416" font-size="54" class="blue bold">35/192</text>
+  <text x="1962" y="416" text-anchor="end" font-size="54" class="teal bold">116/192</text>
+  <text x="1360" y="446" font-size="21" class="muted">1.0.0 · Original rules</text>
+  <text x="1962" y="446" text-anchor="end" font-size="21" class="muted">2.0.0 candidate · E5 + ISAR checks</text>
+  <text x="1360" y="480" font-size="20" class="muted">Same 480 synthetic tickets in English and Italian</text>
   <line x1="1360" y1="500" x2="1962" y2="500" stroke="#cfd9e0" stroke-width="2"/>
 
-  <text x="1360" y="541" font-size="25" class="bold">Implemented in the local demo</text>
+  <text x="1360" y="541" font-size="25" class="bold">Implemented in version 2</text>
   <rect x="1360" y="563" width="11" height="11" rx="2" fill="#24558b"/>
-  <text x="1386" y="575" class="body">Ticket history, assignment and notes</text>
+  <text x="1386" y="575" class="body">Focus workspace in English and Italian</text>
   <rect x="1360" y="604" width="11" height="11" rx="2" fill="#24558b"/>
-  <text x="1386" y="616" class="body">Versioned sources and role-based access</text>
+  <text x="1386" y="616" class="body">Ticket history and human referrals</text>
   <rect x="1360" y="645" width="11" height="11" rx="2" fill="#24558b"/>
-  <text x="1386" y="657" class="body">Approval, outbox, audit and analytics</text>
+  <text x="1386" y="657" class="body">Source checks at review and dispatch</text>
   <rect x="1360" y="686" width="11" height="11" rx="2" fill="#24558b"/>
-  <text x="1386" y="698" class="body">React · FastAPI · PostgreSQL · Docker</text>
+  <text x="1386" y="698" class="body">Simulated receipts and an audit trail</text>
 
   <line x1="1360" y1="726" x2="1962" y2="726" stroke="#cfd9e0" stroke-width="2"/>
-  <text x="1360" y="769" font-size="25" class="bold">Outstanding validation</text>
-  <text x="1360" y="808" class="body bold">Gmail and Gemini</text>
-  <text x="1360" y="835" font-size="22" class="muted">Trial connectors tested offline. Live checks pending.</text>
-  <text x="1360" y="879" class="body bold">Held-out routing benchmark</text>
-  <text x="1360" y="906" font-size="22" class="muted">80 synthetic requests, not yet scored.</text>
-  <text x="1360" y="950" class="body bold">Production suitability</text>
-  <text x="1360" y="977" font-size="22" class="muted">Independent review and operational checks pending.</text>
-  <text x="1360" y="1037" font-size="20" class="blue bold">VERSION 1.0.0 · LOCAL DEMO</text>
+  <text x="1360" y="769" font-size="25" class="bold">Routing results and limits</text>
+  <text x="1360" y="808" class="body bold">S1 · 1.0.0 on 80 messages</text>
+  <text x="1360" y="835" font-size="22" class="muted">The router escalated 8 of 26 critical requests.</text>
+  <text x="1360" y="879" class="body bold">S4 · Effect of the extra checks</text>
+  <text x="1360" y="906" font-size="22" class="muted">ISAR checks raised the E5 result from 95 to 116.</text>
+  <text x="1360" y="950" class="body bold">S4 · Unnecessary referrals</text>
+  <text x="1360" y="977" font-size="22" class="muted">1.0.0 flagged 16/288. E5 with checks flagged 46/288.</text>
+  <text x="1360" y="1037" font-size="20" class="blue bold">VERSION 2.0.0 · LOCAL DEMO</text>
 
   <rect x="60" y="911" width="1245" height="159" rx="8" fill="#14293b"/>
   <text x="84" y="949" font-size="21" class="light bold">PROJECT TAKEAWAY</text>
-  <text x="84" y="989" font-size="28" class="white">A tested local workflow that separates assistance from authorization.</text>
-  <text x="84" y="1024" font-size="27" class="white">Technical tests verify behavior, not real-world AI accuracy or safety.</text>
+  <text x="84" y="989" font-size="28" class="white">The 2.0.0 candidate missed 76 required referrals. Staff review every ticket.</text>
+  <text x="84" y="1024" font-size="27" class="white">S4 measured initial routing on AI-labelled tickets. Reply quality was outside its scope.</text>
 
   <line x1="60" y1="1093" x2="1988" y2="1093" stroke="#d3d9e1" stroke-width="2"/>
   <text x="60" y="1125" font-size="20" class="muted">Luca Lullo / Customer Support Agent · Local demo</text>
-  <text x="1988" y="1125" text-anchor="end" font-size="19" class="muted bold">SOURCE: LOCAL VERIFICATION RECORD AND PROJECT DOCUMENTATION</text>
+  <text x="1988" y="1125" text-anchor="end" font-size="19" class="muted bold">INTERNAL EVALUATION / S1 AND S4 ROUTING STUDIES</text>
 </svg>

@@ -58,7 +58,10 @@ function Rows({
         >
           <span className="mono">#{item.id}</span>
           <span className="subject">
-            <strong>{item.subject}</strong>
+            <strong lang={item.language}>{item.subject}</strong>
+            {item.priority === "urgent" && !["CLOSED","RESOLVED"].includes(item.status) && (
+              <small className="mobileUrgent">{fmt(item.priority)}</small>
+            )}
             <small>{item.customer || fmt(item.reason ?? "")}</small>
           </span>
           <span className="priority">
@@ -66,7 +69,14 @@ function Rows({
             {fmt(item.priority)}
           </span>
           <span>
-            <Badge value={item.disposition ?? item.status} />
+            <Badge
+              value={
+                item.triage_state === "referred" &&
+                !["CLOSED", "RESOLVED"].includes(item.status)
+                  ? "escalated"
+                  : (item.disposition ?? item.status)
+              }
+            />
           </span>
           <time dateTime={item.updated_at || item.created_at}>
             {date(item.updated_at || item.created_at)}
@@ -89,7 +99,7 @@ export function Dashboard({
     user = useUser();
   const [days, range] = useState(7);
   const { data, error, retry } = useRequest<Metrics>("analytics?days=" + days);
-  const latest = useRequest<Page>("tickets?size=6");
+  const latest = useRequest<Page>("tickets?size=6&sort=action");
   if (!data) return <Notice error={error} retry={retry} />;
   const peak = Math.max(1, ...data.series.map((day) => day.total));
   const scope =
@@ -153,7 +163,7 @@ export function Dashboard({
           <span>{t("In revisione", "In review")}</span>
           <strong>{data.pending}</strong>
           <small>
-            {t("Bozze in attesa di decisione", "Drafts awaiting a decision")}
+            {t("Bozze e richieste al supervisore", "Drafts and referrals")}
           </small>
         </button>
         <div>
@@ -234,7 +244,7 @@ export function Dashboard({
       ) : (
         <section className="panel">
           <div className="sectionHead">
-            <h2>{t("Aggiornamenti recenti", "Recent activity")}</h2>
+            <h2>{t("Richieste in ordine di intervento", "Requests by action priority")}</h2>
             <button className="link" onClick={inbox}>
               {t("Vedi tutti", "View all")}
               <ArrowRight />
@@ -297,10 +307,13 @@ export function InboxPage({
     Object.entries(filters).filter(([, v]) => v),
   );
   query.set("page", String(page));
+  if (!queue && !filters.sort) query.set("sort", "action");
   const { data, error, retry } = useRequest<Page | Ticket[]>(
     (queue ? "review-queue?" : "tickets?") + query,
   );
-  const items = Array.isArray(data) ? data.slice(0, 25) : data?.items;
+  const items = Array.isArray(data)
+    ? [...data].sort((a,b) => Number(b.priority === "urgent") - Number(a.priority === "urgent")).slice(0,25)
+    : data?.items;
   const more = Array.isArray(data)
     ? data.length > 25
     : (data?.total ?? 0) > page * 25;
@@ -394,8 +407,10 @@ export function InboxPage({
               {t("Ordina per", "Sort by")}
               <select
                 name="sort"
+                value={filters.sort || "action"}
                 onChange={(e) => filter("sort", e.target.value)}
               >
+                <option value="action">{t("Urgenti aperti prima", "Urgent open first")}</option>
                 <option value="recent">{t("Più recenti", "Newest")}</option>
                 <option value="oldest">{t("Meno recenti", "Oldest")}</option>
               </select>
@@ -413,7 +428,7 @@ export function InboxPage({
           </h2>
           {data && !Array.isArray(data) && (
             <small>
-              {data.total} {t("risultati", "results")}
+              {data.total} {data.total === 1 ? t("risultato", "result") : t("risultati", "results")}
             </small>
           )}
         </div>
@@ -424,7 +439,7 @@ export function InboxPage({
         ) : (
           <Empty>
             {queue
-              ? t("Nessuna bozza in attesa.", "No drafts awaiting review.")
+              ? t("Nessun ticket in revisione.", "No tickets awaiting review.")
               : t(
                   "Nessun ticket per questa selezione.",
                   "No tickets match this selection.",

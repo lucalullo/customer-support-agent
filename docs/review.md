@@ -5,8 +5,32 @@ Start Compose with `docker compose up --wait --build api worker`. Calling
 are local PostgreSQL records. There is no email transport in this worker.
 No environment variable changes this behavior.
 
-Paths below are relative to /api/v1/tickets/{id}. Require an authorized session.
-Use the revision read from the ticket. An internal note changes this revision too.
+Paths below are relative to `/api/v1/tickets/{id}` and require an authorized
+session. Use the current ticket version. An internal note changes it too.
+
+## Human triage without a draft
+
+Read the request and verify its risk and scope. Use `POST /triage` to record
+the decision even when there is no source, the model failed or the analysis
+budget is exhausted. An example for a newly created ticket follows.
+
+```json
+{"version":1,"run_id":0,"previous":0,"screening":"refer"}
+```
+
+Use the latest analysis ID and draft revision from `GET /drafts`. Use zero
+for each missing value. Set `screening` to `checked` or `refer`. The server
+can require a supervisor even if an operator selects `checked`. Only a supervisor
+can record the check on a restricted case. Check the returned
+[`triage_state`](tickets.md#human-triage) before proceeding.
+
+A standalone decision moves a `NEW` ticket to `OPEN`, records the action in
+history and advances the ticket version. Earlier analyses and approvals
+become stale. On conflict (409), reload the ticket and its drafts before
+deciding again. Recording triage alone neither creates a draft nor authorizes
+delivery.
+
+## Draft review and delivery
 
 1. POST /analysis-jobs with version. GET /analysis-jobs reports job state.
    One job exists per ticket revision. A claim has a 30-second lease and at
@@ -17,16 +41,20 @@ Use the revision read from the ticket. An internal note changes this revision to
    Ambiguous requests permit a clarification. Multiple sources require inspection.
    The reviewer may only increase caution. Demo review uses rules, not a second
    independent model. Source retrieval excludes notes and earlier customers.
-2. GET /drafts returns the current run and prior revisions. Use POST /drafts
-   with version, run_id, previous (0 for a first draft) and body. Each edit
-   persists a new immutable record. The demo permits the proposed text or its
+2. GET /drafts returns the latest run, current policy and prior revisions.
+   POST /drafts takes version, run_id, previous (0 for a first draft), body
+   and screening (`checked` or `refer`). This records the check and revision
+   together. A referral persists even if the submitted text is blocked.
+   Each edit creates a new immutable record. The demo permits the proposed text or its
    exact supporting paragraph. Acknowledgment and clarification alternatives
    require a supervisor. Arbitrary edits can be stored but remain blocked.
    This conservative limit is intentional in the absence of an order system.
 3. POST /drafts/{draft_id}/review with decision (approve or reject) and a
    reason. Operators can review ordinary assigned cases. Supervisors handle
    escalation. Blocked content must be corrected and re-evaluated. A rejection
-   is final for that draft. Nothing is queued on approval alone.
+   is final for that draft. Nothing is queued on approval alone. A supervisor
+   can review a referred draft directly. Approval covers only the reply. The
+   ticket still needs a supervisor check before it can be resolved.
 4. POST /drafts/{draft_id}/send creates one intent per inbound message.
    Eligibility is checked during review, enqueue and execution. Changed
    revisions, stale sources, revoked permissions and changed policy invalidate

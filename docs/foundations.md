@@ -1,5 +1,7 @@
 # Local development · v1
 
+> Historical record from the v1.0.0 project. For the later workspace and its current verification limits, see [Focus](focus.md) and [the routing study](routing.md).
+
 The historical reconstruction is preserved at commit
 `9957b3ad12733501da12d89f5f666b0d3479b27a` (v0.1.0-capstone).
 The historical files are available from the capstone tag, not this v1 snapshot.

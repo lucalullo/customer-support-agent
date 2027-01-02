@@ -7,6 +7,7 @@ export type Entry = {
 };
 export type Ticket = {
   id: number;
+  triage_state: "pending" | "checked" | "referred" | "supervised";
   customer: string;
   subject: string;
   category: string;
@@ -20,6 +21,8 @@ export type Ticket = {
   conversation: Entry[];
   notes: Entry[];
   history: {
+    action: string;
+    actor_id: number;
     status: string;
     version: number;
     occurred_at: string;
@@ -43,8 +46,16 @@ export type Analysis = {
   provider_stage_attempts?: string[];
   usage?: { total: number | null; estimated_usd: number | null };
   outcome: string;
+  control?: {
+    next: string;
+    recovery?: string;
+    version: number;
+    policy: number;
+  };
+  semantic?: { topic: string; hazard: string; tie: boolean };
   triage?: {
     summary: string;
+    reason?: string;
     category: string;
     risk: string;
     priority: string;
@@ -71,7 +82,9 @@ export type Draft = {
   state?: string;
 };
 export type Workflow = {
+  policy: number;
   run: {
+    policy_version: number;
     id: number;
     ticket_version: number;
     provider: string;

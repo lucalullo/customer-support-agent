@@ -847,7 +847,13 @@ def test_cancel_stale_mail_and_replace(admin):
     second = actor.post(url + "/analysis", json={"version": 2}).json()
     revised = actor.post(
         url + "/drafts",
-        json={"run_id": second["run_id"], "version": 2, "previous": 1, "body": second["draft"]},
+        json={
+            "run_id": second["run_id"],
+            "version": 2,
+            "screening": "checked",
+            "previous": 1,
+            "body": second["draft"],
+        },
     )
     assert revised.status_code == 201, revised.text
     new_address = f"{url}/drafts/{revised.json()['id']}"
@@ -947,7 +953,7 @@ def test_unapproved_job_has_no_adk_attribution(admin, monkeypatch):
         provider, model, result = db.execute(
             text("SELECT provider,model,result FROM ai_runs")
         ).one()
-        assert provider == "demo" and model == "rules-v2"
+        assert provider == "demo" and model == "rules-v4-dev"
         assert result["reason"] == "unapproved_input"
         assert not db.scalar(text("SELECT count(*) FROM inference_budget"))
 
